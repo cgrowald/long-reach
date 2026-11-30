@@ -207,3 +207,23 @@ Sweep: section 3 Q2 (all op types: rescue, sabotage, convoy ambush, propaganda),
 - **V6-11 Militia in fights:** a) weaker fighters who follow the nearest named fighter's line; b) you order them like your crew; c) not in fights. *Pick: a, so named people become leaders.*
 - **V6-12 Where the new maps come from:** a) an outdoor generator (road stretches, crossroads, a mast compound, a district street) from the street kit; b) a few hand-made maps; c) a for most, b for the first of each type. *Pick: c.*
 - **V6-13 When you play:** a) after the first op type (the ambush) is in; b) after all of V6; c) after V7 too. *Pick: a, the ambush is the JA test.*
+
+### Answers (user, 2026-11-30)
+- **V6-1:** order **sabotage, propaganda, rescue, convoy ambush, defending a district** (the user typed "C,D,B,A,R"; R read as E).
+- **V6-2 d:** place each fighter, give each a sector of fire, set hold-fire triggers.
+- **V6-3 a + b + c:** sectors with visible gaps, buddy pairs, nerve.
+- **V6-4 b:** a plan pause to queue everyone's moves; still real time.
+- **V6-5 all, V6-6 all.**
+- **V6-7 to V6-13: Claude's picks** (radio mast + transformer first; propaganda both ways; step in on any defence, auto otherwise; built positions stay until the district falls; militia hold the nearest named fighter's line; the generator plus a hand-made first map per type; play after the first op type is in, which is now sabotage).
+
+## 14. V6 build plan (2026-11-30)
+The setup and the line come first: every op type stands on them, and sabotage ("hold the line while the fuse burns") needs them on day one.
+
+| Step | What |
+|---|---|
+| **V6.0 the setup and the line** | Deploy screen after the plan sheet: drag each fighter to a start spot in the deploy zone, drag a sector-of-fire wedge, set hold fire (until the trigger: a mark, a shot, your call). Line rules in sim: sectors covered/uncovered (gaps red on the overview), buddy pairs (assigned on deploy, lose yours = fall back to the next cover), nerve per fighter (down mate, flanked, suppressed: slower, worse aim, may break and run). Plan pause: while paused, queue moves for everyone, unpause runs them. Tried on the roadblock and Kessel Road first. |
+| **V6.1 sabotage** | Outdoor generator: the radio mast compound and a transformer yard (fence, gate, hut, floodlights, the mast/transformer). A charge recipe at the bench (carried in a rig like the drop stick). Plant takes seconds, the fuse burns, guards and a reaction squad come: hold the line, then leave. Effects on the town: mast down = no reinforcement clock and no regime broadcasts for N nights; transformer down = the district dark (cameras off, fewer patrols seen, easier night trips). The hand-made first mast map. **Playtest here.** |
+| **V6.2 propaganda** | Camera carrier (a camcorder item): shots of the flag, the officer, the crowd score followers on Nod. The mural/banner op: the painter works for a clock while you hold the street. |
+| **V6.3 rescue** | Cells in the police post generator; the people taken in reprisals and your captured fighters sit there by name; hurt, slow, someone leads them out; they become recruits. |
+| **V6.4 convoy ambush** | Road generator between districts; a bench-made stopper (mine, barricade, felled pole); they dismount into cover; a reinforcement clock; cargo by convoy (supplies, guns, prisoners, an officer). |
+| **V6.5 defending a district** | Step in on any counterattack (auto if you don't): your crew + its militia, built positions (sandbags, barricades, firing slits) that stay until the district falls, militia hold the nearest named fighter's line. |
