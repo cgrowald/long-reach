@@ -68,6 +68,12 @@ var leg_hits := 0                  # a bad leg slows them
 var suppress := 0.0               # rounds snapping past (M4 V1): 0-1; high = they keep their head down and shoot worse
 var ducked := false               # down behind cover: can't be seen or hit over it, can't shoot (peek to shoot)
 var preaim := 0.0                # coming up from cover already pointed where they last saw you: a head start on the aim
+# the line (M4 V6.0, v2/combat/line.gd): the wedge they watch, their nerve, holding fire
+var sector_yaw := 0.0
+var sector_half := 0.0           # 0 = no sector given: they look wherever
+var nerve := 1.0                 # 0-1: shaky under 0.5, broken under 0.2
+var cowering := false            # broken: down behind cover, not shooting, until the nerve comes back
+var hold_fire := false           # aim, but don't shoot until the trigger
 var rng := RandomNumberGenerator.new()
 var _say_cd := 0.0
 
@@ -268,7 +274,7 @@ func _weapon(delta: float) -> void:
 		if reloading <= 0.0:
 			mag_rounds = int(st["mag"])
 		return
-	if target == null or not is_instance_valid(target) or not target.alive() or not weapons_free or stunned > 0.0 or busy > 0.0 or ducked:
+	if target == null or not is_instance_valid(target) or not target.alive() or not weapons_free or stunned > 0.0 or busy > 0.0 or ducked or cowering:
 		aim_time = 0.0
 		burst_left = 0
 		if target != null and (not is_instance_valid(target) or not target.alive()):
@@ -285,6 +291,13 @@ func _weapon(delta: float) -> void:
 		preaim = 0.0
 	aim_time += delta
 	var ready_at := float(st["ads"]) + float(st.get("react", 0.5))
+	if sector_half > 0.0 and not in_sector(target.global_position):
+		ready_at += 0.6               # from outside their wedge: caught looking the wrong way
+	if nerve < 0.5:
+		ready_at += 0.3               # shaky
+	if hold_fire:
+		aim_time = minf(aim_time, ready_at)     # on him and waiting for the word
+		return
 	if aim_time < ready_at:
 		return
 	if mag_rounds <= 0:
@@ -372,7 +385,7 @@ func _shoot() -> void:
 	var cover := 0.25 if low else 0.0
 	if level.cover:
 		cover = maxf(cover, level.cover.between(eye(), t.chest_pos(), low))
-	var p := Rules.hit_chance(st, dist, moving(), t.moving(), cover, shot_i) * (1.0 - suppress * 0.45)
+	var p := Rules.hit_chance(st, dist, moving(), t.moving(), cover, shot_i) * (1.0 - suppress * 0.45) * (0.75 + 0.25 * clampf(nerve / 0.5, 0.0, 1.0))
 	t.suppress = minf(1.0, t.suppress + (0.12 if t.team == "us" else 0.2))
 	var hit := rng.randf() < p
 	var end: Vector3 = t.chest_pos() + (Vector3.ZERO if hit else Vector3(rng.randf_range(-0.7, 0.7), rng.randf_range(-0.5, 0.6), rng.randf_range(-0.7, 0.7)))
@@ -415,6 +428,7 @@ func take_hit(from) -> void:
 		Impacts.plate(level, at, dir)
 	else:
 		Impacts.flesh(level, level, at, dir, res["zone"] != "limb")
+	res["from"] = from
 	hit_taken.emit(self, res)
 	if res["zone"] == "head" and not res["blocked"] and hp <= 0.0:
 		_die()
@@ -549,6 +563,17 @@ func bark_custom(text: String) -> void:
 ## Fired in the last two seconds: the muzzle flash shows where you are.
 func flashing() -> bool:
 	return Time.get_ticks_msec() / 1000.0 - last_shot_t < 2.0 / maxf(Engine.time_scale, 0.01)
+
+
+## Is p inside the wedge they watch? (No wedge given = everywhere.)
+func in_sector(p: Vector3) -> bool:
+	if sector_half <= 0.0:
+		return true
+	var v := p - global_position
+	v.y = 0.0
+	if v.length() < 1.5:
+		return true
+	return absf(wrapf(atan2(-v.x, -v.z) - sector_yaw, -PI, PI)) <= sector_half
 
 
 ## You asked them to look somewhere. Turning speed is their own (it's in the tick: training, ergonomics).

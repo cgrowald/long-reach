@@ -20,6 +20,7 @@ var noises: Array = []          # {pos, r}
 var _t := 0.0
 var us_fired_t := -100.0         # when one of ours last fired (M4 V1: they never push into live fire)
 var advancing = null              # the one enemy moving up right now (they bound one at a time)
+var line = null                   # your line (v2/combat/line.gd, V6.0): its gaps are where they go
 
 
 func setup(p_enemies: Array, p_fighters: Array, p_level: Node3D) -> void:
@@ -278,6 +279,21 @@ func _cover_fight(e, ai: Dictionary, delta: float, seen) -> void:
 			if rng.randf() < 0.4:
 				e.bark_custom(["Cover! Get to cover!", "Behind the bags!", "Get down!"][rng.randi() % 3])
 			return
+	# into a gap in your line (V6.0): nobody watches it, so it isn't moving into live fire. One at a time,
+	# only someone nobody is shooting at right now, and never the timid.
+	if line != null and advancing == null and not e.get_meta("def").get("timid", false) and e.reloading <= 0.0 and e.suppress < 0.4 \
+			and not _under_fire(e) and _t - float(ai.get("flank_t", -100.0)) > 6.0:
+		var gp = line.gap_point(e.global_position)
+		if gp != null:
+			ai["flank_t"] = _t
+			var fl: Dictionary = cv.best(e, threat, 10.0, gp)
+			if not fl.is_empty():
+				cv.claim(fl, e)
+				e.ducked = false
+				advancing = e
+				e.go(level.path(e.global_position, fl["pos"]), e.RUN)
+				e.bark_custom(["Around the side!", "Flank them!", "Go wide, go wide!"][rng.randi() % 3])
+				return
 	# move up: only when it's gone quiet, one man at a time, and never the timid
 	if quiet() > QUIET_TO_ADVANCE and advancing == null and not e.get_meta("def").get("timid", false) and e.reloading <= 0.0:
 		var fwd: Dictionary = cv.best(e, threat, 9.0, threat)
@@ -303,6 +319,14 @@ func _cover_fight(e, ai: Dictionary, delta: float, seen) -> void:
 			e.target = null
 			t = rng.randf_range(1.2, 2.6) + e.suppress * 3.0
 	ai["duck_t"] = t
+
+
+## Is one of yours shooting at him right now?
+func _under_fire(e) -> bool:
+	for f in fighters:
+		if f.state == "ok" and f.target == e and f.aim_time > 0.0 and not f.hold_fire:
+			return true
+	return false
 
 
 func _nearest_fighter(e) -> Variant:

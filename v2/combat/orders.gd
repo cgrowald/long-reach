@@ -18,6 +18,7 @@ var menu_title := ""
 var menu_hover := -1
 var queue: Array = []            # {id, label, line, target, who, pos: Vector3}
 var holding := {}                # fighter -> {pos, told}
+var plans := {}                  # the plan pause (V6.0): fighter -> Vector3, all sent at once on unpause
 var _since := 0.0                # time since the last order went out
 var _btn_theirs := Rect2()
 var _btn_anyway := Rect2()
@@ -135,11 +136,38 @@ func _rows() -> Array:
 func _give(id: String, label: String, line: String, target, who = null) -> void:
 	var w: Array = fight.recipients.duplicate() if who == null else who
 	var entry := {"id": id, "label": label, "line": line, "target": target, "who": w, "pos": _pos_of(target)}
+	if fight.paused and id == "move" and target is Vector3 and w.size() == 1:
+		plan(w[0], target)              # one person's move while paused: planned, goes with the others
+		return
 	if fight.paused or Input.is_key_pressed(KEY_SHIFT):
 		queue.append(entry)
 		fight._event("Queued %d: %s" % [queue.size(), label])
 		return
 	_send(entry)
+
+
+## Plan one fighter's move (paused): it runs with every other planned move when you unpause.
+func plan(f, p: Vector3) -> void:
+	plans[f] = p
+	fight._event("Planned: %s moves" % fight._first(f))
+
+
+## Unpaused: everyone planned goes now, together.
+func flush_plans() -> void:
+	if plans.is_empty():
+		return
+	var names: Array = []
+	for f in plans:
+		if is_instance_valid(f) and f.alive():
+			holding.erase(f)
+			fight.sq.place(f, plans[f])
+			names.append(fight._first(f).to_upper())
+	plans.clear()
+	if not names.is_empty():
+		fight.shout_log.append({"t": fight.t_op, "text": "YOU > %s: MOVE (planned)" % ", ".join(PackedStringArray(names))})
+		fight.barks.append({"name": "YOU", "text": "Go. Everyone, now.", "t": 0.0, "col": Color(1, 1, 1)})
+		if fight.line:
+			fight.line.rally([])
 
 
 func _send(e: Dictionary) -> void:

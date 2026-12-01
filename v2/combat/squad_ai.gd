@@ -129,6 +129,9 @@ func order(kind: String, target = null, who: Array = [], skip_check := false) ->
 			return
 	if kind != "medic" and kind != "cover" and kind != "focus":
 		objection.clear()
+	if kind in RISKY or kind in ["stack", "fallback", "go"]:
+		for f in _who(who):
+			f.remove_meta("post")          # sent somewhere: the spot you set them on is behind them
 	match kind:
 		"stack":
 			auto = false
@@ -591,6 +594,8 @@ func _perceive(delta: float) -> void:
 				score -= 100.0
 			if cover.has(f) and cover[f] is Vector3 and e.global_position.distance_to(cover[f]) < 3.0:
 				score -= 50.0
+			if f.sector_half > 0.0 and f.in_sector(e.global_position):
+				score -= 20.0          # their own wedge first (the line, V6.0)
 			if score < bd:
 				bd = score
 				best = e
@@ -603,6 +608,8 @@ func _perceive(delta: float) -> void:
 			any = true
 		elif cover.has(f) and cover[f] is Vector3:
 			f.look_at_point = (cover[f] as Vector3) + Vector3(0, 1.2, 0)
+		elif best == null and f.sector_half > 0.0 and not f.moving():
+			f.look_at_point = f.global_position + Vector3(-sin(f.sector_yaw), 0, -cos(f.sector_yaw)) * 6.0 + Vector3(0, 1.2, 0)
 	if any:
 		in_contact = true
 		_contact_t = 0.0
@@ -1272,6 +1279,10 @@ const BOUND_LEG := 3.5
 
 
 func bound_out(abort: bool) -> void:
+	for f in fighters:
+		f.remove_meta("post")
+		f.cowering = false
+		f.hold_fire = false
 	# the route out starts from whoever is deepest in the building
 	var lead = null
 	var far := -1.0
@@ -1441,6 +1452,10 @@ func _cover_tick(delta: float) -> void:
 		return
 	var tt: String = task.get("type", "idle")
 	for f in alive_fighters():
+		if f.cowering:
+			f.ducked = true            # broken (the line): down behind it and not coming up
+			f.crouch = 1.0
+			continue
 		if f.busy > 0.0 or f.stunned > 0.0:
 			f.ducked = false
 			continue
@@ -1457,7 +1472,7 @@ func _cover_tick(delta: float) -> void:
 			continue
 		var s: Dictionary = cv.spot_of(f)
 		if s.is_empty() or not cv.good_against(s, threat) or (s["pos"] as Vector3).distance_to(f.global_position) > 0.6:
-			var reach := 2.5 if tt == "hold" else 7.0
+			var reach := 5.0 if f.has_meta("post") else (2.5 if tt == "hold" else 7.0)      # a post you gave them: cover near it
 			var ns: Dictionary = cv.best(f, threat, reach)
 			if not ns.is_empty() and (ns["pos"] as Vector3).distance_to(f.global_position) > 0.3:
 				cv.claim(ns, f)
@@ -1486,7 +1501,25 @@ func _peek_or_duck(f, delta: float) -> void:
 	f.set_meta("duck_t", t)
 
 
+## One fighter to a spot of yours (the deploy screen's posts, the plan pause): they go there and hold it.
+func place(f, p: Vector3) -> void:
+	if not f.alive():
+		return
+	if level.cover:
+		level.cover.release(f)
+	f.ducked = false
+	f.set_meta("post", p)
+	var pts: Array = level.path(f.global_position, p)
+	if pts.is_empty():
+		pts = [p]
+	f.go(pts, RUN if in_contact else WALK)
+	if task.get("type", "idle") in ["move", "idle"]:
+		task = {"type": "hold"}
+
+
 func _move_to_point(p: Vector3) -> void:
+	for f in fighters:
+		f.remove_meta("post")          # a group move: their own posts are behind them
 	# a shut door in the way: stack on it first (they never open one alone)
 	var lead = by_role("point")
 	if lead and level.path(lead.global_position, p).is_empty():

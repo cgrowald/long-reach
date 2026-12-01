@@ -5,6 +5,9 @@ extends Control
 ##   1-4: who you're talking to (again to go back to everyone). Tab, or a click on a squad / camera row: change the feed.
 ##   Ops map: wheel zooms, drag pans, double-click fits the whole plan again.
 ##   Space: pause (allowed for now). G: carry on (doctrine). Esc: cancel a shout; twice to abort the op.
+## The line (M4 V6.0, v2/combat/line.gd): on an open place you SET UP first (drag your people, drag out what each
+## one watches, pairs, hold fire until...). In the fight: right-drag from one of yours re-aims their wedge; paused,
+## left-drag one of yours plans their move and Space runs every planned move at once; F = open fire.
 
 const Pal := preload("res://v2/ui/pal.gd")
 const PixelView := preload("res://v2/ui/pixel_view.gd")
@@ -20,6 +23,8 @@ const DepotOp := preload("res://v2/combat/depot_op.gd")
 const CivAI := preload("res://v2/combat/civ_ai.gd")
 const BuildingGen := preload("res://v2/sim/building_gen.gd")
 const Targets := preload("res://v2/sim/targets.gd")
+const Line := preload("res://v2/combat/line.gd")
+const DEPLOY_R := 7.0
 
 const SHOUTS := [
 	{"id": "stack", "label": "STACK", "needs": "door", "say": "Stack up on that door."},
@@ -87,6 +92,13 @@ var overview                      # the main view (v2/combat/overview.gd): raise
 var show_board := false           # M: the paper ops board over the overview (orders move onto the overview in C2)
 var _pan_drag := false
 var _pan_last := Vector2.ZERO
+var line                          # the line (v2/combat/line.gd): sectors, pairs, nerve, hold fire
+var mark_mode := false            # the next click on the overview puts the mark down
+var _deploy_btns: Array = []      # [Rect2, id]
+var _drag_kind := ""              # move (deploy), plan (paused), select, sector
+var _drag_fighter = null
+var _drag_start := Vector2.ZERO
+var _drag_ground := Vector3.INF
 
 
 func _ready() -> void:
@@ -131,6 +143,14 @@ func _ready() -> void:
 		sq.cuffs = cuffs0
 		for a in squad:
 			a.set_meta("carry", _carry_of(a))
+	var set_up: bool = data.get("deploy", not bool(data.get("doctrine", true)))
+	line = Line.new()
+	line.setup(squad, enemies, level, _toward(), set_up)
+	en.line = line
+	line.said.connect(_event)
+	if set_up:
+		phase = "deploy"              # an open place: set your people up first (V6-2)
+		paused = true
 	sq.log_line.connect(func(t: String) -> void:
 		_event(t)
 		if t.begins_with("YOU overruled"):
@@ -150,7 +170,12 @@ func _ready() -> void:
 	board.setup(self, _have_blueprint())
 	if op:
 		op.start()
-	_event("In position. %s." % str(data.get("objective", {}).get("text", "")))
+	if phase == "deploy":
+		overview.focus = _start_pos().lerp(_toward(), 0.25)        # look at where you set up, the enemy beyond
+		overview.dist = 24.0
+		_event("Set up: drag your people, drag out what each one watches, then GO.")
+	else:
+		_event("In position. %s." % str(data.get("objective", {}).get("text", "")))
 
 
 func _environment() -> void:
@@ -235,12 +260,16 @@ func _wire(a: Node3D) -> void:
 	a.hit_taken.connect(func(who, info: Dictionary) -> void:
 		if who.team == "us":
 			who.bark("hit", {}, not info["blocked"])
+			if line:
+				line.on_hit(who, info.get("from"))
 			if who == _main_actor():
 				main_post.set_shader_parameter("hit_flash", 1.0)
 		else:
 			en.shaken(who, 0.35))
 	a.went_down.connect(func(who) -> void:
 		if who.team == "us":
+			if line:
+				line.on_down(who)
 			var other = _someone_else(who)
 			if other:
 				other.bark("down", {"name": _first(who)}, true)
@@ -257,6 +286,8 @@ func _wire(a: Node3D) -> void:
 		else:
 			_event("%s dead" % who.fighter_name))
 	a.fired.connect(func(who, _t) -> void:
+		if who.team == "them" and line:
+			line.on_enemy_fired()
 		en.noise(who.global_position, 45.0 if level.is_outdoor(who.global_position) else 13.0))     # gunfire carries outside
 
 
@@ -371,6 +402,7 @@ func _process(delta: float) -> void:
 				civ.noise(n["pos"], float(n["r"]))
 			civ.tick(delta)
 		en.tick(delta)
+		line.tick(delta)
 		sq.tick(delta)
 		if op:
 			op.tick(delta)
@@ -483,6 +515,8 @@ func issue(id: String, label: String, say_line: String, target = null, who_overr
 	shout_log.append({"t": t_op, "text": "YOU > %s: %s" % [to_txt, line.strip_edges()]})
 	barks.append({"name": "YOU", "text": say_line, "t": 0.0, "col": Color(1, 1, 1)})
 	Audio.play_at(world, "squelch", main_cam.global_position, -10.0)
+	if self.line:
+		self.line.rally(who)            # your voice steadies them
 	sq.order(id, target, who)
 
 
@@ -544,6 +578,9 @@ func _input(e: InputEvent) -> void:
 				_leave()
 		elif e is InputEventKey and e.pressed and e.keycode == KEY_ESCAPE:
 			_leave()
+		return
+	if _line_input(e):
+		get_viewport().set_input_as_handled()
 		return
 	if op and op.input(e, view.ui.get_local_mouse_position()):
 		return
@@ -652,6 +689,8 @@ func _input(e: InputEvent) -> void:
 			main_i = (main_i + 1) % feeds.size()
 		elif k == KEY_SPACE or k == KEY_P:
 			paused = not paused
+			if not paused and orders:
+				orders.flush_plans()          # the plan pause: every planned move goes at once
 		elif k == KEY_B:
 			if not sq.objection.is_empty():
 				orders.their_way()
@@ -865,8 +904,14 @@ func _state_word(a) -> Array:
 		return ["LIMPING", UI_AMBER]
 	if a.arm_hits > 0:
 		return ["BAD ARM", UI_AMBER]
+	if a.cowering:
+		return ["BROKEN", UI_RED]
 	if a.reloading > 0.0:
 		return ["RELOADING", UI_AMBER]
+	if a.nerve < Line.SHAKY:
+		return ["SHAKY", UI_AMBER]
+	if a.hold_fire and a.target != null:
+		return ["HOLDING FIRE", UI_AMBER]
 	if a.target != null:
 		return ["ENGAGING", UI_AMBER]
 	if orders and orders.is_holding(a):
@@ -953,8 +998,10 @@ func _draw_hud() -> void:
 		Pal.text(hud, Vector2(oimg.position.x + 20, y), line, 9, Color(b["col"], al), HORIZONTAL_ALIGNMENT_LEFT, tw)
 		y -= 16
 		shown += 1
-	if paused:
-		Pal.text(hud, Vector2(oimg.position.x, oimg.position.y + oimg.size.y * 0.35), "PAUSED  (Space)", 12, UI_TEXT, HORIZONTAL_ALIGNMENT_CENTER, oimg.size.x)
+	if paused and phase == "op":
+		Pal.text(hud, Vector2(oimg.position.x, oimg.position.y + 18), "PAUSED  -  drag your people to plan their moves; Space runs them all at once", 9, UI_TEXT, HORIZONTAL_ALIGNMENT_CENTER, oimg.size.x)
+	if phase == "deploy":
+		_draw_deploy(oimg)
 	# ---- the squad
 	var sr := _squad_rect()
 	_panel(sr, "SQUAD")
@@ -980,6 +1027,7 @@ func _draw_hud() -> void:
 			var hp_x := nb.end.x + r.size.y
 			var hp_w := r.end.x - hp_x - 4
 			hud.draw_rect(Rect2(Vector2(hp_x, r.end.y - 3), Vector2(hp_w * clampf(a.hp / 100.0, 0, 1), 2)), UI_TEAL if a.wounds == 0 else UI_RED)
+			hud.draw_rect(Rect2(Vector2(hp_x, r.end.y - 6), Vector2(hp_w * clampf(a.nerve, 0, 1), 2)), UI_AMBER if a.nerve >= Line.SHAKY else UI_RED)      # nerve
 		_bars(Vector2(r.end.x - 74, r.get_center().y - 5), _signal(a), UI_TEXT)
 		if a.state == "down" and fmod(t_op, 0.6) < 0.3:
 			pass
@@ -1009,7 +1057,10 @@ func _draw_hud() -> void:
 	var hb := Rect2(4, h - 17, w - 8, 15)
 	_panel(hb)
 	var hx2 := hb.position.x + 6
-	for kv in [["R-click map", "Orders"], ["Shift", "Queue"], ["1-4", "Who"], ["Space", "Pause"], ["G", "Next door"], ["Tab", "Feed"], ["V", "Drone"], ["Esc", "Back"]]:
+	var keys := [["R-click", "Orders"], ["R-drag one", "Aim"], ["Paused, drag one", "Plan"], ["F", "Fire"], ["1-4", "Who"], ["Space", "Pause"], ["Tab", "Feed"], ["Esc", "Back"]]
+	if phase == "deploy":
+		keys = [["Drag one", "Place"], ["R-drag one", "Aim"], ["Wheel while aiming", "Wider"], ["Enter", "Go"], ["Tab", "Feed"], ["Esc", "Back"]]
+	for kv in keys:
 		Pal.text(hud, Vector2(hx2, hb.position.y + 3), kv[0], 8, UI_TEXT)
 		hx2 += kv[0].length() * 5.0 + 6
 		Pal.text(hud, Vector2(hx2, hb.position.y + 3), kv[1], 8, UI_TEAL)
@@ -1390,6 +1441,9 @@ func _draw_overview() -> void:
 	if overview:
 		hud.draw_texture_rect(overview.texture(), oi, false)
 		overview.draw_marks(hud, oi)
+		if line:
+			line.draw(hud, overview, oi, NAME_COL)
+			_draw_line_extras(oi)
 		overview.draw_squad(hud, oi, NAME_COL, _main_actor())
 	var title := "OVERVIEW" if overview == null or overview.mode == "overview" else "HQ DRONE"
 	Pal.text(hud, mr.position + Vector2(5, 2), title, 9, UI_AMBER)
@@ -1476,3 +1530,265 @@ func _apply_plan(src: Dictionary) -> Dictionary:
 				if (en_.get("unlock", []) as Array).has(dr["id"]):
 					dr["locked"] = false
 	return d
+
+
+# ------------------------------------------------------------------ the line: setting up and the plan pause (M4 V6.0)
+
+## Which way the line faces at the start: what we came for, else where they are.
+func _toward() -> Vector3:
+	var ob: Array = data.get("objective", {}).get("pos", [])
+	if ob.size() == 2:
+		return Vector3(float(ob[0]), 0, float(ob[1]))
+	var c := Vector3.ZERO
+	for e in enemies:
+		c += e.global_position
+	return c / enemies.size() if not enemies.is_empty() else Vector3(0, 0, -10)
+
+
+func _start_pos() -> Vector3:
+	var sp: Array = data["start"]["pos"]
+	return Vector3(float(sp[0]), 0, float(sp[1]))
+
+
+## Overview mouse (UI units) -> the ground under it, or Vector3.INF.
+func _ground_ui(mp: Vector2) -> Vector3:
+	var oi := _ov_img()
+	if overview == null or not oi.has_point(mp):
+		return Vector3.INF
+	return overview.ground_at((mp - oi.position) * Vector2(overview.vp.size) / oi.size)
+
+
+## One of yours under the mouse on the overview (their feet), or null.
+func _fighter_at(mp: Vector2):
+	var oi := _ov_img()
+	var sc := oi.size / Vector2(overview.vp.size)
+	var best = null
+	var bd := 10.0
+	for a in squad:
+		if a.state != "ok":
+			continue
+		var px: Vector2 = overview.to_px(a.global_position + Vector3(0, 0.3, 0))
+		if px.x < 0:
+			continue
+		var d := (oi.position + px * sc).distance_to(mp)
+		if d < bd:
+			bd = d
+			best = a
+	return best
+
+
+## True if it used the event.
+func _line_input(e: InputEvent) -> bool:
+	if line == null or overview == null or phase == "report":
+		return false
+	if _drag_kind == "" and ((orders and not orders.menu.is_empty()) or (leave and leave.has_method("is_open") and leave.is_open())):
+		return false              # an open menu or the leave card gets the click first
+	var mp := view.ui.get_local_mouse_position() as Vector2
+	var oi := _ov_img()
+	if e is InputEventMouseButton:
+		var mb := e as InputEventMouseButton
+		if phase == "deploy" and mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
+			for b in _deploy_btns:
+				if (b[0] as Rect2).has_point(mp):
+					_deploy_button(str(b[1]))
+					return true
+		if _drag_kind != "":
+			if mb.pressed and _drag_kind == "sector" and (mb.button_index == MOUSE_BUTTON_WHEEL_UP or mb.button_index == MOUSE_BUTTON_WHEEL_DOWN):
+				line.widen(_drag_fighter, 0.08 if mb.button_index == MOUSE_BUTTON_WHEEL_UP else -0.08)
+				return true
+			var lmb := mb.button_index == MOUSE_BUTTON_LEFT and _drag_kind in ["move", "plan", "select"]
+			var rmb := mb.button_index == MOUSE_BUTTON_RIGHT and _drag_kind == "sector"
+			if not mb.pressed and (lmb or rmb):
+				_end_drag(mp)
+				return true
+			return true
+		if not mb.pressed or not oi.has_point(mp):
+			return false
+		var f = _fighter_at(mp)
+		if mb.button_index == MOUSE_BUTTON_LEFT:
+			if f != null:
+				_drag_fighter = f
+				_drag_start = mp
+				_drag_ground = Vector3.INF
+				_drag_kind = "move" if phase == "deploy" else ("plan" if paused else "select")
+				return true
+			if phase == "deploy" and mark_mode:
+				var g := _ground_ui(mp)
+				if g != Vector3.INF:
+					line.mark = g
+					mark_mode = false
+					_event("The mark is down: nobody fires until one of them reaches it.")
+				return true
+			return false
+		if mb.button_index == MOUSE_BUTTON_RIGHT:
+			if f != null:
+				_drag_fighter = f
+				_drag_start = mp
+				_drag_kind = "sector"
+				return true
+			return phase == "deploy"          # no orders before it starts
+	elif e is InputEventMouseMotion and _drag_kind != "":
+		var g := _ground_ui(mp)
+		if g != Vector3.INF:
+			_drag_ground = g
+			if _drag_kind == "move":
+				_deploy_move(_drag_fighter, g)
+			elif _drag_kind == "sector" and mp.distance_to(_drag_start) > 6.0:
+				line.aim_sector(_drag_fighter, g)
+		return true
+	elif e is InputEventKey and e.pressed and not e.echo:
+		var k: int = (e as InputEventKey).keycode
+		if phase == "deploy" and (k == KEY_ENTER or k == KEY_KP_ENTER or k == KEY_SPACE):
+			_deploy_go()
+			return true
+		if phase == "op" and k == KEY_F:
+			if not line.firing:
+				shout_log.append({"t": t_op, "text": "YOU: OPEN FIRE"})
+				barks.append({"name": "YOU", "text": "Now! Fire!", "t": 0.0, "col": Color(1, 1, 1)})
+			line.call_fire()
+			return true
+	return false
+
+
+func _end_drag(mp: Vector2) -> void:
+	var f = _drag_fighter
+	var kind := _drag_kind
+	_drag_kind = ""
+	_drag_fighter = null
+	if f == null or not is_instance_valid(f):
+		return
+	match kind:
+		"select":
+			if mp.distance_to(_drag_start) < 6.0:
+				recipients = [] if recipients == [f] else [f]
+		"plan":
+			if _drag_ground != Vector3.INF and mp.distance_to(_drag_start) > 6.0 and level.walkable(_drag_ground):
+				orders.plan(f, _drag_ground)
+		"sector":
+			if mp.distance_to(_drag_start) <= 6.0 and phase == "op":
+				orders.open_menu(_drag_start)          # a plain right click on them: their orders
+			elif mp.distance_to(_drag_start) > 6.0:
+				shout_log.append({"t": t_op, "text": "YOU > %s: WATCH THAT WAY" % _first(f).to_upper()})
+
+
+## Deploy: put them down where you drop them (inside the ring, on open floor).
+func _deploy_move(f, g: Vector3) -> void:
+	var c := _start_pos()
+	var v := g - c
+	v.y = 0.0
+	if v.length() > DEPLOY_R:
+		g = c + v.normalized() * DEPLOY_R
+	g.y = 0.0
+	if not level.walkable(g):
+		return
+	for o in squad:
+		if o != f and o.global_position.distance_to(g) < 0.6:
+			return
+	var fwd := Vector3(-sin(f.sector_yaw), 0, -cos(f.sector_yaw))
+	f.global_position = g
+	line.aim_sector(f, g + fwd * 6.0)
+
+
+func _deploy_button(id: String) -> void:
+	if game:
+		game.click()
+	match id:
+		"pairs":
+			line.set_pairs(line.pair_scheme + 1)
+		"go":
+			_deploy_go()
+		_:
+			if Line.TRIGGERS.has(id):
+				line.set_trigger(id)
+				mark_mode = id == "mark"
+
+
+func _deploy_go() -> void:
+	if line.trigger == "mark" and not (line.mark is Vector3):
+		line.set_trigger("call")
+		_event("No mark was put down: holding fire until your call (F).")
+	line.set_trigger(line.trigger)
+	mark_mode = false
+	phase = "op"
+	paused = false
+	for a in squad:
+		a.set_meta("post", a.global_position)
+	if not sq.auto:
+		sq.task = {"type": "hold"}
+	shout_log.append({"t": t_op, "text": "YOU: GO. %s." % Line.TRIGGER_LABEL[line.trigger].capitalize()})
+	_event("GO. %s." % ("Fire at will" if line.trigger == "free" else "Holding fire " + Line.TRIGGER_LABEL[line.trigger].to_lower()))
+
+
+## The deploy ring, planned moves, the drag in progress.
+func _draw_line_extras(oi: Rect2) -> void:
+	var sc := oi.size / Vector2(overview.vp.size)
+	var to := func(p: Vector3) -> Vector2:
+		var px: Vector2 = overview.to_px(p)
+		return Vector2(-9999, -9999) if px.x < 0 else oi.position + px * sc
+	if phase == "deploy":
+		var c := _start_pos()
+		var ring := PackedVector2Array()
+		for k in 41:
+			var ang := TAU * k / 40.0
+			ring.append(to.call(c + Vector3(cos(ang), 0.05, sin(ang)) * DEPLOY_R))
+		if not Array(ring).any(func(p: Vector2) -> bool: return p.x < -9000):
+			for k in range(0, 40, 2):
+				hud.draw_line(ring[k], ring[k + 1], Color(0.95, 0.85, 0.6, 0.7), 1.0)
+	if orders:
+		for f in orders.plans:
+			if not is_instance_valid(f) or f.state != "ok":
+				continue
+			var a: Vector2 = to.call(f.global_position + Vector3(0, 0.1, 0))
+			var b: Vector2 = to.call((orders.plans[f] as Vector3) + Vector3(0, 0.1, 0))
+			if a.x > -9000 and b.x > -9000:
+				var col: Color = NAME_COL[squad.find(f) % NAME_COL.size()]
+				hud.draw_dashed_line(a, b, col, 1.5, 4.0)
+				hud.draw_circle(b, 4.0, col)
+	if _drag_kind == "plan" and _drag_fighter != null and _drag_ground != Vector3.INF:
+		var a2: Vector2 = to.call(_drag_fighter.global_position + Vector3(0, 0.1, 0))
+		var b2: Vector2 = to.call(_drag_ground + Vector3(0, 0.1, 0))
+		if a2.x > -9000 and b2.x > -9000:
+			hud.draw_dashed_line(a2, b2, Color(1, 1, 1, 0.8), 1.0, 3.0)
+	if not line.firing and phase == "op":
+		Pal.text(hud, oi.position + Vector2(6, oi.size.y - 30), "HOLDING FIRE %s" % Line.TRIGGER_LABEL[line.trigger].replace("UNTIL", "until").to_upper(), 9, UI_AMBER)
+
+
+## The set-up panel along the bottom of the overview.
+func _draw_deploy(oi: Rect2) -> void:
+	_deploy_btns.clear()
+	var r := Rect2(oi.position + Vector2(4, oi.size.y - 52), Vector2(oi.size.x - 8, 48))
+	hud.draw_rect(r, Color(0.06, 0.07, 0.07, 0.93))
+	hud.draw_rect(r, UI_AMBER, false, 1.0)
+	Pal.text(hud, r.position + Vector2(6, 3), "SET UP", 8, UI_AMBER)
+	Pal.text(hud, r.position + Vector2(44, 3), "drag them inside the ring   right-drag one: the way they watch", 7, UI_DIM, HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 50)
+	var mp := hud.get_local_mouse_position()
+	var y := r.position.y + 14
+	Pal.text(hud, Vector2(r.position.x + 6, y + 2), "FIRE", 7, UI_TEAL)
+	var x := r.position.x + 44
+	for t in Line.TRIGGERS:
+		var label: String = Line.TRIGGER_SHORT[t]
+		var bw := label.length() * 4.6 + 8.0
+		var br := Rect2(Vector2(x, y), Vector2(bw, 12))
+		var on: bool = line.trigger == t
+		hud.draw_rect(br, Color(UI_AMBER, 0.3 if on else (0.14 if br.has_point(mp) else 0.04)))
+		hud.draw_rect(br, UI_AMBER if on else Color(UI_LINE, 0.5), false, 1.0)
+		Pal.text(hud, br.position + Vector2(0, 2), label, 7, UI_TEXT, HORIZONTAL_ALIGNMENT_CENTER, bw)
+		_deploy_btns.append([br, t])
+		x += bw + 4
+	if mark_mode:
+		Pal.text(hud, Vector2(x + 2, y + 2), "click the map for the mark", 7, Color(1.0, 0.45, 0.35))
+	y += 16
+	Pal.text(hud, Vector2(r.position.x + 6, y + 2), "PAIRS", 7, UI_TEAL)
+	var pt: String = line.pairs_text(_first)
+	Pal.text(hud, Vector2(r.position.x + 44, y + 2), pt, 7, UI_TEXT)
+	var cr := Rect2(Vector2(r.position.x + 50 + pt.length() * 4.6, y), Vector2(46, 12))
+	hud.draw_rect(cr, Color(UI_AMBER, 0.14 if cr.has_point(mp) else 0.04))
+	hud.draw_rect(cr, Color(UI_LINE, 0.5), false, 1.0)
+	Pal.text(hud, cr.position + Vector2(0, 2), "CHANGE", 7, UI_TEXT, HORIZONTAL_ALIGNMENT_CENTER, cr.size.x)
+	_deploy_btns.append([cr, "pairs"])
+	var gr := Rect2(Vector2(r.end.x - 74, r.end.y - 20), Vector2(68, 16))
+	hud.draw_rect(gr, Color(0.78, 0.45, 0.2).lightened(0.15 if gr.has_point(mp) else 0.0))
+	Pal.text(hud, gr.position + Vector2(0, 3), "GO (Enter)", 8, UI_TEXT, HORIZONTAL_ALIGNMENT_CENTER, gr.size.x)
+	_deploy_btns.append([gr, "go"])
+	if line.gaps().size() > 0:
+		Pal.text(hud, Vector2(r.position.x + 6, r.end.y - 10), "red on the ring = nobody watches that way: they will find it", 7, Color(1.0, 0.45, 0.35))
