@@ -10,6 +10,7 @@ var stage := 0
 var lv_id := "site:mast:5"
 var hour := "night"
 var entry := "gate"
+var mode := ""                  # "light1": light it with one charge on (the WITHDRAW card), expect a partial blast
 
 
 func _initialize() -> void:
@@ -22,6 +23,8 @@ func _initialize() -> void:
 		hour = args[1]
 	if args.size() > 2:
 		entry = args[2]
+	if args.size() > 3:
+		mode = args[3]
 
 
 func _physics_process(delta: float) -> bool:
@@ -50,6 +53,8 @@ func _physics_process(delta: float) -> bool:
 		t = 0.0
 		return false
 	var sab = fight.sab
+	if mode == "light1" and sab.planted() == 1 and sab.fuse < 0.0 and not sab.boomed:
+		fight._on_leave_chosen("light")
 	if OS.get_environment("BOT_VERBOSE") != "" and int(t * 60) % 300 == 0:
 		var sp = sab.sapper
 		print("t=%.0f sapper=%s pos=%s spot=%s plant_t=%.1f planted=%d fuse=%.0f call=%.0f en=%d sq=%s task=%s" % [t, sp.fighter_name if sp else "-",
@@ -62,6 +67,8 @@ func _physics_process(delta: float) -> bool:
 		var dead: int = fight.squad.filter(func(a) -> bool: return a.state == "dead").size()
 		var waves: int = sab.waves.filter(func(w: Dictionary) -> bool: return w["spawned"]).size()
 		var ok: bool = sab.blown >= sab.need and fight.outcome == "success"
+		if mode == "light1":
+			ok = sab.blown == 1 and fight.phase == "report"
 		print("%s bot_sabotage %s %s/%s: outcome=%s blown=%d/%d dead=%d waves=%d late=%s t=%.0f" % ["PASS" if ok else "FAIL",
 			lv_id, hour, entry, fight.outcome, sab.blown, sab.need, dead, waves, str(sab.late), t])
 		return true

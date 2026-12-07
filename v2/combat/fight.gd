@@ -1496,6 +1496,11 @@ func _on_leave_chosen(id: String) -> void:
 			barks.append({"name": "YOU", "text": "That's enough. Out, with what we've got.", "t": 0.0, "col": Color(1, 1, 1)})
 			if op:
 				op.choose("leave")
+			elif sab:
+				if not sab.boomed:
+					sab.abort()
+					sq.bound_out(true)
+				# after the blast the sabotage brain is already running everyone home
 			else:
 				sq.order("go", null, [], true)
 		"everyone":
@@ -1505,6 +1510,7 @@ func _on_leave_chosen(id: String) -> void:
 			if op:
 				op.choose("everyone")
 			if sab:
+				sab.abort()
 				sq.bound_out(true)           # open ground: straight back to where we came in
 			else:
 				sq.order("fallback", null, [], true)

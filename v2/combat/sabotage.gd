@@ -57,6 +57,8 @@ var rng := RandomNumberGenerator.new()
 var _said := {}
 var _spawned := 0
 var _out := false
+var aborted := false           # GET EVERYONE OUT: stop planting, leave the fuse as it is
+var lit_need := 1               # charges that must stay on for the lit fuse to keep burning
 
 
 func setup(p_fight: Node) -> void:
@@ -386,7 +388,7 @@ func _best_tech(list: Array):
 
 
 func _sapper(delta: float) -> void:
-	if fuse >= 0.0 or fight.phase != "op":
+	if aborted or fuse >= 0.0 or fight.phase != "op":
 		return
 	if planted() >= want or (planted() >= need and _charges_left() == 0):
 		_light(fuse_len)
@@ -480,6 +482,8 @@ func _fetch_charges() -> bool:
 				runner = f
 		if runner == null:
 			return false
+		if fetcher != null and is_instance_valid(fetcher):
+			fetcher.remove_meta("sapper")          # the last runner lost their nerve: back to the squad brain
 		fetcher = runner
 		runner.set_meta("sapper", true)          # the squad brain leaves them alone for this
 		runner.remove_meta("post")
@@ -490,6 +494,9 @@ func _fetch_charges() -> bool:
 		return true
 	if runner.global_position.distance_to(body.global_position) < 1.1:
 		runner.charges += body.charges
+		# the kit moves with the charges, so the report charges the stash once for what was used
+		runner.st["charges"] = int(runner.st.get("charges", 0)) + body.charges
+		body.st["charges"] = maxi(0, int(body.st.get("charges", 0)) - body.charges)
 		body.charges = 0
 		runner.say("Got the charges!", true)
 		runner.remove_meta("sapper")
@@ -537,8 +544,18 @@ func light_now() -> bool:
 	return true
 
 
+## GET EVERYONE OUT: nobody goes back for a charge (a lit fuse keeps burning).
+func abort() -> void:
+	aborted = true
+	_release_sapper()
+	if fetcher != null and is_instance_valid(fetcher):
+		fetcher.remove_meta("sapper")
+	fetcher = null
+
+
 func _light(secs: float) -> void:
 	fuse = secs
+	lit_need = clampi(planted(), 1, need)          # lit early with less on: it burns on what's there
 	var who = sapper
 	_release_sapper()
 	_say("fuse", {"t": int(secs)}, who if who != null else (sq.alive_fighters()[0] if not sq.alive_fighters().is_empty() else null))
@@ -650,7 +667,7 @@ func _fuse(delta: float) -> void:
 	_drags()
 	if fuse < 0.0:
 		return
-	if planted() < need and planted() < want:
+	if planted() < lit_need:
 		fuse = -1.0
 		said.emit("The fuse is dead: not enough charges on. Plant again.")
 		return

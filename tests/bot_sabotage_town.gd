@@ -93,6 +93,12 @@ func _process(_d: float) -> bool:
 	_check(not Sabotage.mast_down(st) and not Sabotage.dark(st, home), "effects never ended")
 	_check(str(Targets.find(st, "fix_mast").get("status", "")) == "open" and int(mast.get("reinforce", 0)) >= 1, "the mast didn't reopen with more guards")
 	_check(Targets.level_for(st, raid).get("cctv", []) == before.get("cctv", []), "cameras didn't come back")
+	# an old save made before the mast existed gets it back
+	var lst: Array = st.targets["list"]
+	for i in range(lst.size() - 1, -1, -1):
+		if str(lst[i]["id"]) == "fix_mast":
+			lst.remove_at(i)
+	_check(not Targets.find(st, "fix_mast").is_empty(), "an old save didn't get the mast")
 	print("%s bot_sabotage_town: day %d->%d attacks %s -> %s %s" % ["PASS" if fails.is_empty() else "FAIL", day0, int(st.day), str(a0), str(a1), "" if fails.is_empty() else str(fails)])
 	return true
 

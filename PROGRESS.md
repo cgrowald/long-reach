@@ -22,6 +22,7 @@ docs/M4_VARIETY.md; this file is the short working list. Update it at the end of
 | Date | Smoke errors | Scripts | Bots |
 |---|---|---|---|
 | 2026-12-07 | 0 | 123/123 | 3/3 |
+| 2026-12-07 (A1 + review fixes) | 0 | 128/128 | 7/7 |
 
 ## Notes
 - Wedges don't follow a fighter who moves to new cover (same direction kept).

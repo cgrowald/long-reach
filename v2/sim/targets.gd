@@ -42,6 +42,7 @@ static func kind(type: String) -> Dictionary:
 static func ts(state: RefCounted) -> Dictionary:
 	var t: Dictionary = state.targets
 	if t.has("list"):
+		_ensure_fixed(state)
 		return t
 	t["list"] = []
 	t["next"] = 1
@@ -60,6 +61,25 @@ static func ts(state: RefCounted) -> Dictionary:
 		_popup(state, rng, "word")
 	_group(state, "fixer")["met"] = true
 	return t
+
+
+## Fixed targets added to data after a save was made (the Hollin Mast, A1) show up in old saves too.
+static var _fixing := false
+
+static func _ensure_fixed(state: RefCounted) -> void:
+	if _fixing:
+		return
+	_fixing = true
+	var have := {}
+	for x in state.targets["list"]:
+		have[str(x["id"])] = true
+	for f in data().get("fixed", []):
+		if have.has(str(f["id"])):
+			continue
+		var nt := _new(state, str(f["type"]), "fixed", {"id": f["id"], "tier": int(f.get("tier", 1)), "know": int(f.get("know", 1)),
+			"name": f.get("name", ""), "line": f.get("line", ""), "level": f.get("level", ""), "event": f.get("event", false)})
+		nt["fixed"] = true
+	_fixing = false
 
 
 static func _rng(state: RefCounted, salt: String) -> RandomNumberGenerator:
@@ -436,8 +456,10 @@ static func ready_read(state: RefCounted, t: Dictionary, lv: Dictionary, hour: S
 	var us := "You: %d going (%s)." % [ids.size(), _kit_words(kit)]
 	if ids.is_empty():
 		return {"word": "NOBODY", "lines": ["Nobody is fit to go."]}
+	var sab_lines := _sab_lines(state, ids, lv)
 	if int(t["know"]) < 2:
-		return {"word": "UNKNOWN", "lines": [us, "Them: you don't know. Watch the place or hack it first."]}
+		var short := not sab_lines.is_empty() and str(sab_lines[0]).ends_with("cage.")
+		return {"word": "NOT READY" if short else "UNKNOWN", "lines": [us, "Them: you don't know. Watch the place or hack it first."] + sab_lines}
 	var seen := known_guards(t, lv, hour)
 	var theirs := 0.0
 	var tk := {}
@@ -451,18 +473,23 @@ static func ready_read(state: RefCounted, t: Dictionary, lv: Dictionary, hour: S
 	if seen.is_empty():
 		word = "READY"
 	var lines: Array = [us, "Them: %d seen (%s), maybe more." % [seen.size(), _kit_words(tk)] if not seen.is_empty() else "Them: nobody seen."]
-	if str(lv.get("objective", {}).get("kind", "")) == "sabotage":
-		# A1: no charges, no job; and the cars that come once they call it in
-		var carried := 0
-		for pid in ids:
-			carried += int(Loadout.to_fighter(state, Loadout.person(state, pid)).get("gear", {}).get("charges", 0))
-		var need := int(lv["objective"].get("need", 1))
-		lines.append("Charges: %d carried, %d needed.%s" % [carried, need, " Put door charges in their rigs at the cage." if carried < need else ""])
-		if carried < need:
-			word = "NOT READY"
-		var wm: Dictionary = lv.get("wave_mod", {})
-		lines.append("Once they call it in: cars up the road, police first, then soldiers, then the Bureau." if int(wm.get("less", 0)) == 0 else "The mast is down: their cars will be slow and few.")
+	lines.append_array(sab_lines)
+	if not sab_lines.is_empty() and str(sab_lines[0]).ends_with("cage."):
+		word = "NOT READY"
 	return {"word": word, "lines": lines}
+
+
+## A1: no charges, no job; and the cars that come once they call it in. [] for other ops.
+static func _sab_lines(state: RefCounted, ids: Array, lv: Dictionary) -> Array:
+	if str(lv.get("objective", {}).get("kind", "")) != "sabotage":
+		return []
+	var carried := 0
+	for pid in ids:
+		carried += int(Loadout.to_fighter(state, Loadout.person(state, pid)).get("gear", {}).get("charges", 0))
+	var need := int(lv["objective"].get("need", 1))
+	var wm: Dictionary = lv.get("wave_mod", {})
+	return ["Charges: %d carried, %d needed.%s" % [carried, need, " Put door charges in their rigs at the cage." if carried < need else ""],
+		"Once they call it in: cars up the road, police first, then soldiers, then the Bureau." if int(wm.get("less", 0)) == 0 else "The mast is down: their cars will be slow and few."]
 
 
 static func _kit_words(k: Dictionary) -> String:
