@@ -3,7 +3,7 @@
 The one place for "what is done, what is next". The design story lives in docs/ROADMAP.md ("START HERE") and
 docs/M4_VARIETY.md; this file is the short working list. Update it at the end of every session.
 
-**Goal now:** M4 V6.1, sabotage (radio mast + transformer), then the user plays V6.0 + V6.1.
+**Goal now:** work docs/DEPTH_PLAN.md node by node (the depth loop, user 2026-12-07: go wild). First node: A1 sabotage.
 **Last verify:** see the table's last row (run `tools/verify.sh`).
 
 ## Tasks

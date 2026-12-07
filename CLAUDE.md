@@ -12,12 +12,12 @@ Underground resistance game: a reluctant parent in a generated country builds a 
 - Pushing to `main`, opening or merging a PR, force-pushing, rewriting history.
 - Any download (assets, tools, packages beyond what the environment installs).
 - Deleting files or old code; editing story text in `data/` or design docs' decisions.
-- Any design call: new gap questions go to the user, loops never invent the answers. A new milestone needs the user's answers and ends in a playtest.
+- Story text the user wrote (check `git log` on the data file); new text Claude writes is marked PLACEHOLDER for the user to rewrite.
 - Environment or network changes.
 - Limits: `/goal` at most 10 tries; `/loop` at most 6 rounds; a subagent about 30 turns; each Godot run under 10 minutes, in the background; stop and ask if the same failure comes back 3 times.
 
 ## Rules from corrections
-- (none yet)
+- **2026-12-07, the user: "go wild, invent everything, I'll tweak after."** Small step-by-step iterations with questions at each step produced "mediocre" results. Now: build deep, whole systems the way a full studio game has them, inventing every design call yourself. Write each call down (docs/depth/, "Claude's call, for the user to tweak") instead of asking. The user reviews afterwards and writes up what to switch. The master plan is docs/DEPTH_PLAN.md.
 
 ## Working with the user
 - The user does not write code. They direct, playtest, and make design calls. Claude writes all code.
