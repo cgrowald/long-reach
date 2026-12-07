@@ -296,7 +296,7 @@ static func place_target(state: RefCounted, t: Dictionary) -> void:
 			did = "ministry"
 		"fix_refinery":
 			did = "foundry" if not district(L, "foundry").is_empty() else ""
-		"fix_radio":
+		"fix_radio", "fix_mast":
 			did = "hill" if not district(L, "hill").is_empty() else ""
 		"kessel":
 			did = home
@@ -316,6 +316,8 @@ static func place_target(state: RefCounted, t: Dictionary) -> void:
 		if district(L, b["district"]).get("role", "") == "citadel":
 			continue
 		var p := str(b["place"])
+		if load("res://v2/sim/sabotage.gd").is_site_type(want):
+			continue                     # A1: a mast or a substation stands on open ground (a plot, below)
 		if t.has("key") or str(t["id"]).begins_with("fix_"):
 			if p.begins_with("key:"):
 				cands.append(i)
@@ -435,10 +437,11 @@ static func attack_for(state: RefCounted, did: String, rng: RandomNumberGenerato
 	for o in L["districts"]:
 		if not held(state, o["id"]) and o["role"] != "home" and adjacent(L, o, d):
 			theirs += 1
-	var chance := float(H().get("attack_base", 0.1)) + float(state.attention) / 300.0 + 0.05 * theirs
+	var mult: Vector2 = load("res://v2/sim/sabotage.gd").attack_mults(state)          # A1: the mast down, they can't coordinate
+	var chance := (float(H().get("attack_base", 0.1)) + float(state.attention) / 300.0 + 0.05 * theirs) * mult.x
 	if rng.randf() > chance:
 		return 0.0
-	return float(H().get("attack_min", 3.0)) + int(d.get("row", 1)) * float(H().get("attack_per_row", 2.5)) + float(state.attention) / 12.0 + rng.randf_range(0.0, 4.0)
+	return (float(H().get("attack_min", 3.0)) + int(d.get("row", 1)) * float(H().get("attack_per_row", 2.5)) + float(state.attention) / 12.0 + rng.randf_range(0.0, 4.0)) * mult.y
 
 
 ## The auto battle: both sides lose people round by round until one breaks. Returns {held, lost}.

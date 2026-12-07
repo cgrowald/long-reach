@@ -192,9 +192,11 @@ func tick(delta: float) -> void:
 		else:
 			var before := global_position
 			var next := global_position + d.normalized() * step
-			if _crosses_fire(next) and not _crosses_fire(global_position):
+			if _crosses_fire(next) and not _crosses_fire(global_position) and _fire_wait < 2.5:
+				_fire_wait += delta
 				move_speed = 0.0              # don't walk in front of a teammate's muzzle: wait for the gap
-				return
+				return                        # (not forever: after 2.5 s go; the shooter holds for a friend in line)
+			_fire_wait = 0.0
 			_step_to(next)
 			var moved := global_position - before
 			v = moved / delta
@@ -259,6 +261,14 @@ func _step_to(p: Vector3) -> void:
 		global_position = px
 	elif level.walkable(pz):
 		global_position = pz
+	else:
+		# snagged on a corner (a turned crate, a footing): slide round it at an angle
+		var st := p - global_position
+		for ang in [0.6, -0.6, 1.1, -1.1]:
+			var q: Vector3 = global_position + st.rotated(Vector3.UP, ang)
+			if level.walkable(q):
+				global_position = q
+				return
 
 
 ## Shoved by someone standing too close.
@@ -317,6 +327,9 @@ func _weapon(delta: float) -> void:
 
 
 ## Would standing at p put me in front of a teammate who is shooting (or about to)?
+var _fire_wait := 0.0
+
+
 func _crosses_fire(p: Vector3) -> bool:
 	if get_parent() == null:
 		return false
@@ -435,6 +448,27 @@ func take_hit(from) -> void:
 		return
 	if hp <= 0.0:
 		if hp < -45.0:
+			_die()
+		else:
+			_go_down()
+
+
+## A blast (A1's charges): power falls off with distance in the caller; armour and lying low help a little.
+func take_blast(dmg: float, at: Vector3) -> void:
+	if state == "dead" or dmg <= 0.0:
+		return
+	dmg *= 0.8 if int(st.get("plate", 0)) > 0 else 1.0
+	dmg *= 0.75 if crouch > 0.5 else 1.0
+	hp -= dmg
+	if dmg > 18.0:
+		wounds += 1
+		wound_parts.append("chest")
+	_kick = 1.0
+	flinch = 1.0
+	stun(clampf(dmg / 40.0, 0.4, 2.5))
+	hit_taken.emit(self, {"part": "chest", "zone": "torso", "dmg": dmg, "blocked": false, "bleed": dmg > 18.0, "blast": true, "from": null, "at": at})
+	if hp <= 0.0 and state in ["ok", "surrendered", "cuffed", "down"]:
+		if hp < -45.0 or state == "down":
 			_die()
 		else:
 			_go_down()

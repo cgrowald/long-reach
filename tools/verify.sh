@@ -29,7 +29,7 @@ done
 # 3. bots: gameplay checks, four at a time
 BP=0; BF=0
 if [ "$1" != "--quick" ]; then
-	BOTS=("bot_kessel_line.gd" "bot_building.gd gen:office:123" "bot_building.gd gen:bar:77")
+	BOTS=("bot_kessel_line.gd" "bot_building.gd gen:office:123" "bot_building.gd gen:bar:77" "bot_sabotage.gd site:mast:5 night gate" "bot_sabotage.gd site:transformer:9 shift back" "bot_sabotage_town.gd")
 	i=0
 	for b in "${BOTS[@]}"; do
 		set -- $b

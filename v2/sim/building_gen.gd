@@ -14,6 +14,7 @@ extends RefCounted
 const Content := preload("res://v2/sim/content.gd")
 const People := preload("res://v2/sim/people_gen.gd")
 const Level := preload("res://v2/combat/level.gd")     # KIT_DEPTH / KIT_WIDTH only
+const SiteGen := preload("res://v2/sim/site_gen.gd")
 
 const GRID := 0.5
 const MIN := 3.0            # smallest room side (doors, stack spots, furniture)
@@ -26,12 +27,21 @@ static func data() -> Dictionary:
 	return Content.get_file("buildings")
 
 
+## A building type's program, or a sabotage site's (data/v2/sites.json), for names and briefs.
+static func type_def(type: String) -> Dictionary:
+	var T: Dictionary = data().get("types", {}).get(type, {})
+	return T if not T.is_empty() else SiteGen.type_def(type)
+
+
 static func types() -> Array:
 	return (data().get("types", {}) as Dictionary).keys()
 
 
 ## Any level by id: "gen:<type>:<seed>" builds one, anything else is a data file.
 static func level(id: String) -> Dictionary:
+	if id.begins_with("site:"):          # A1: an outdoor sabotage site (v2/sim/site_gen.gd)
+		var sp := id.split(":")
+		return SiteGen.generate(sp[1], int(sp[2]) if sp.size() > 2 else 1)
 	if id.begins_with("gen:"):
 		var parts := id.split(":")
 		return generate(parts[1], int(parts[2]) if parts.size() > 2 else 1)

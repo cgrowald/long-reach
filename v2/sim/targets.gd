@@ -23,6 +23,8 @@ const Loadout := preload("res://v2/sim/loadout.gd")
 const Crafting := preload("res://v2/sim/crafting.gd")
 const IntelMarket := preload("res://v2/sim/intel_market.gd")
 const Town := preload("res://v2/sim/town.gd")
+const Sabotage := preload("res://v2/sim/sabotage.gd")
+const SiteGen := preload("res://v2/sim/site_gen.gd")
 
 const WEAPON_SCORE := {"": 0.4, "pipe": 0.4, "pistol": 1.0, "pump_shotgun": 1.4, "bolt_rifle": 1.2, "smg": 1.8, "carbine": 2.2, "bench_rifle": 2.2}
 const ROSTER_TYPE := {"office": "office", "shop": "gun_shop", "clinic": "clinic", "police": "police"}
@@ -70,6 +72,7 @@ static func _rng(state: RefCounted, salt: String) -> RandomNumberGenerator:
 static func list(state: RefCounted) -> Array:
 	var out: Array = []
 	Town.ensure_keys(state)          # M4 V5: every district has its key target, every target a building
+	Sabotage.ensure_sites(state)     # A1: a substation for every district on the front
 	for t in ts(state)["list"]:
 		if not t.has("bldg"):
 			Town.place_target(state, t)
@@ -122,7 +125,7 @@ static func _new(state: RefCounted, type: String, source: String, opts := {}) ->
 
 
 static func _line_for(t: Dictionary) -> String:
-	var B: Dictionary = BuildingGen.data().get("types", {}).get(t["type"], {})
+	var B: Dictionary = BuildingGen.type_def(str(t["type"]))
 	return "%s on %s. %s" % [str(B.get("name", t["type"])), str(t.get("street", "")), str(B.get("objective", {}).get("text", "")) + "."]
 
 
@@ -161,6 +164,8 @@ static func _insides_seed(t: Dictionary) -> int:
 static func _base_level(t: Dictionary) -> Dictionary:
 	if str(t.get("level", "")) != "":
 		return Content.get_file(str(t["level"])).duplicate(true)
+	if SiteGen.is_site(str(t["type"])):
+		return SiteGen.generate(str(t["type"]), _insides_seed(t))          # A1: an outdoor sabotage site
 	return BuildingGen.generate(str(t["type"]), _insides_seed(t))
 
 
@@ -173,6 +178,9 @@ static func level_for(state: RefCounted, t: Dictionary) -> Dictionary:
 	rng.seed = _insides_seed(t) + 11
 	_harden(state, t, lv, rng)
 	_crates(state, t, lv, rng)
+	if Sabotage.dark(state, str(t.get("district", ""))):
+		Sabotage.darken(lv)              # A1: the substation's down: no cameras, no lamps, one man fewer
+	lv["wave_mod"] = Sabotage.wave_mod(state)          # A1: the mast's down: their reaction is slow and thin
 	return lv
 
 
@@ -188,7 +196,7 @@ static func _harden(state: RefCounted, t: Dictionary, lv: Dictionary, rng: Rando
 	if str(t.get("level", "")) != "":
 		return            # hand-made levels (Kessel Road) stay as written
 	var S: Dictionary = data().get("scale", {})
-	var T: Dictionary = BuildingGen.data().get("types", {}).get(t["type"], {})
+	var T: Dictionary = BuildingGen.type_def(str(t["type"]))
 	var enemies: Array = lv.get("enemies", [])
 	var posts: Array = lv.get("posts", [])
 	var wins := int(ts(state).get("wins", 0))
@@ -442,7 +450,19 @@ static func ready_read(state: RefCounted, t: Dictionary, lv: Dictionary, hour: S
 	var word := "READY" if r >= 1.5 else ("RISKY" if r >= 0.9 else "NOT READY")
 	if seen.is_empty():
 		word = "READY"
-	return {"word": word, "lines": [us, "Them: %d seen (%s), maybe more." % [seen.size(), _kit_words(tk)] if not seen.is_empty() else "Them: nobody seen."]}
+	var lines: Array = [us, "Them: %d seen (%s), maybe more." % [seen.size(), _kit_words(tk)] if not seen.is_empty() else "Them: nobody seen."]
+	if str(lv.get("objective", {}).get("kind", "")) == "sabotage":
+		# A1: no charges, no job; and the cars that come once they call it in
+		var carried := 0
+		for pid in ids:
+			carried += int(Loadout.to_fighter(state, Loadout.person(state, pid)).get("gear", {}).get("charges", 0))
+		var need := int(lv["objective"].get("need", 1))
+		lines.append("Charges: %d carried, %d needed.%s" % [carried, need, " Put door charges in their rigs at the cage." if carried < need else ""])
+		if carried < need:
+			word = "NOT READY"
+		var wm: Dictionary = lv.get("wave_mod", {})
+		lines.append("Once they call it in: cars up the road, police first, then soldiers, then the Bureau." if int(wm.get("less", 0)) == 0 else "The mast is down: their cars will be slow and few.")
+	return {"word": word, "lines": lines}
 
 
 static func _kit_words(k: Dictionary) -> String:
@@ -483,7 +503,23 @@ static func after_hit(state: RefCounted, t: Dictionary, res: Dictionary) -> Arra
 	var outcome := str(res.get("outcome", ""))
 	var Krall = load("res://v2/sim/krall.gd")
 	t["hits"] = int(t.get("hits", 0)) + 1
-	var heat := float(K.get("heat", 1.0))
+	var heat := float(K.get("heat", 1.0)) * Sabotage.heat_mult(state)         # A1: with the mast down, word travels slowly
+	if K.get("site", false):
+		# A1 sabotage: nothing to carry home; what blew decides what the town gets (v2/sim/sabotage.gd)
+		if outcome == "success":
+			T["wins"] = int(T.get("wins", 0)) + 1
+		lines.append_array(Sabotage.after_hit(state, t, res))
+		if int(res.get("blown", 0)) <= 0:
+			t["reinforce"] = mini(int(data().get("scale", {}).get("max_reinforce", 3)), int(t.get("reinforce", 0)) + 1)
+			heat *= 0.6
+		t["know"] = 1
+		lines.append_array(Town.on_hit(state, t, outcome))
+		if heat > 0.0 and outcome != "":
+			Krall.bump(state, heat, "the hit on %s" % t["name"])
+		if int(res.get("civ_hurt", 0)) > 0:
+			_mood(state, t, int(data().get("mood", {}).get("civ_hurt", -6)) * int(res["civ_hurt"]))
+			lines.append("%d people who weren't fighting got hurt. %s won't forget it." % [int(res["civ_hurt"]), str(t.get("street", "The street"))])
+		return lines
 	if outcome == "success":
 		T["wins"] = int(T.get("wins", 0)) + 1
 		var sh: Array = K.get("shut", [2, 3])
@@ -574,6 +610,7 @@ static func night(state: RefCounted) -> Array:
 	lines.append_array(_meet_groups(state))
 	lines.append_array(_lent_home(state, tomorrow))
 	lines.append_array(Town.night(state))          # M4 V5: walk-ins, reprisals, counterattacks on what you hold
+	lines.append_array(Sabotage.night(state))      # A1: the silence and the dark
 	return lines
 
 

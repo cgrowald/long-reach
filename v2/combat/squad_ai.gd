@@ -1456,8 +1456,8 @@ func _cover_tick(delta: float) -> void:
 			f.ducked = true            # broken (the line): down behind it and not coming up
 			f.crouch = 1.0
 			continue
-		if f.busy > 0.0 or f.stunned > 0.0:
-			f.ducked = false
+		if f.busy > 0.0 or f.stunned > 0.0 or f.has_meta("sapper"):
+			f.ducked = false              # (A1: the sapper's job is the charge, v2/combat/sabotage.gd)
 			continue
 		var threat = _threat_for(f)
 		if threat == null or not tt in FREE_TASKS:

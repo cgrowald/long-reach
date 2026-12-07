@@ -487,7 +487,7 @@ func _process(delta: float) -> void:
 func lit(p: Vector3) -> bool:
 	for l in lights:
 		var ol: Light3D = l["light"]
-		if ol.light_energy > 0.3 and Vector2(ol.global_position.x, ol.global_position.z).distance_to(Vector2(p.x, p.z)) < 3.2:
+		if ol.light_energy > 0.3 and Vector2(ol.global_position.x, ol.global_position.z).distance_to(Vector2(p.x, p.z)) < float(l.get("r", 3.2)):
 			return true
 	return false
 

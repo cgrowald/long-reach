@@ -29,12 +29,17 @@ func setup(p_enemies: Array, p_fighters: Array, p_level: Node3D) -> void:
 	level = p_level
 	rng.seed = 99
 	for e in enemies:
-		var d: Dictionary = e.get_meta("def")
-		e.set_meta("ai", {"mode": d.get("state", "idle"), "morale": 1.0 if e.kind == "bureau" else (0.55 if d.get("timid", false) else 0.85),
-			"react": 0.0, "patrol": d.get("patrol", []), "pi": 0, "last_seen": null, "lost": 0.0, "home": e.global_position})
-		if d.get("state", "idle") == "idle":
-			e.crouch = 0.0
-			e.raised = 0.0
+		add(e)
+
+
+## Give one of them a mind (at the start, and for anyone who arrives mid-fight: A1's reaction waves).
+func add(e) -> void:
+	var d: Dictionary = e.get_meta("def")
+	e.set_meta("ai", {"mode": d.get("state", "idle"), "morale": 1.0 if e.kind == "bureau" else (0.55 if d.get("timid", false) else 0.85),
+		"react": 0.0, "patrol": d.get("patrol", []), "pi": 0, "last_seen": null, "lost": 0.0, "home": e.global_position})
+	if d.get("state", "idle") == "idle":
+		e.crouch = 0.0
+		e.raised = 0.0
 
 
 ## Something loud happened: shots, a kicked door, a bang. Enemies in earshot wake up.
@@ -92,8 +97,8 @@ func tick(delta: float) -> void:
 				e.look_at_point = (ai["last_seen"] as Vector3) + Vector3(0, 1.2, 0) if ai["last_seen"] != null else null
 				if e.kind == "bureau" and float(ai["lost"]) > 3.0 and quiet() > 4.0 and not e.moving() and ai["last_seen"] != null and not _has_cover():
 					e.go(_route(e, ai["last_seen"]), e.WALK)        # hunt
-		if _has_cover() and ai["mode"] in ["combat", "alert"]:
-			_cover_fight(e, ai, delta, seen)
+		if _has_cover() and ai["mode"] in ["combat", "alert"] and not e.has_meta("pulling"):
+			_cover_fight(e, ai, delta, seen)          # (A1: a man running to pull a charge isn't looking for cover)
 		match ai["mode"]:
 			"patrol":
 				_patrol(e, ai)
@@ -128,7 +133,7 @@ func _spot(e, ai: Dictionary):
 		var to: Vector3 = (f.global_position - e.global_position).normalized()
 		var in_view: bool = to.dot(fwd) > 0.2 or d < 2.5 or ai["mode"] in ["combat", "alert", "react"]
 		# in the dark, a fighter with no weapon light on is hard to see past a few metres
-		var lit: bool = f.light != null and f.light.visible
+		var lit: bool = (f.light != null and f.light.visible) or (level.data.get("flood", false) and level.lit(f.global_position))
 		if f.ducked:
 			continue
 		if not in_view or (not lit and not day and d > 6.0 and ai["mode"] in ["idle", "patrol"]) or d > (SIGHT_DAY if day else 14.0):

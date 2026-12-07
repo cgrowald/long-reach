@@ -42,6 +42,9 @@ func close() -> void:
 
 ## Backup in plain words, for the risk lines.
 func backup_text() -> String:
+	if fight.sab != null:
+		var nw: float = fight.sab.next_wave_in()
+		return ("More cars in about %d s." % int(nw)) if nw >= 0.0 else ("Nobody's called it in yet." if fight.sab.call_t < 0.0 else "They're all here.")
 	var op = fight.op
 	if op == null:
 		return "Nobody's called it in."
@@ -59,6 +62,9 @@ func open_withdraw() -> void:
 	if have:
 		var what := "the haul" if fight.op and fight.op.opened >= 0 else "the freight"
 		opts.append({"id": "freight", "title": "OUT WITH %s" % what.to_upper(), "line": "Bound back to the van with what you carry.", "risk": backup_text(), "enabled": true})
+	var sb = fight.sab
+	if sb != null and not sb.boomed and sb.fuse < 0.0 and sb.planted() > 0:
+		opts.append({"id": "light", "title": "LIGHT WHAT'S ON", "line": "%d of %d charges are on. A short fuse, then out: it may only be damaged." % [sb.planted(), sb.need], "risk": "15 seconds to get clear.", "enabled": true})
 	opts.append({"id": "everyone", "title": "GET EVERYONE OUT NOW", "line": "Drop the boxes. The hurt get carried. Nobody else gets hit for freight." if have else "Abort. Bound back to the van; the job's not done.", "risk": _hurt_text(), "enabled": true})
 	opts.append({"id": "stay", "title": "KEEP GOING", "line": "Never mind. Carry on.", "risk": "", "enabled": true})
 	open("LEAVE?", opts)

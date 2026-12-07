@@ -18,6 +18,7 @@
 		{"id": "fix_police", "type": "police", "tier": 3, "know": 1, "name": "CENTRAL POLICE HQ", "w": [18, 22], "d": [15, 18], "line": "The district's police headquarters. Always there, always manned."},
 		{"id": "fix_refinery", "type": "refinery", "tier": 3, "know": 1, "line": "The metal works. Rare alloys for the army go out of here."},
 		{"id": "fix_radio", "type": "radio", "tier": 2, "know": 1, "line": "The relay mast. Every state broadcast in the district goes through it."},
+		{"id": "fix_mast", "type": "mast", "tier": 2, "know": 1, "name": "THE HOLLIN MAST", "line": "PLACEHOLDER: The relay mast on Hollin Hill. Their radios and their broadcasts all go through it. Drop it and they go deaf for a few nights."},
 		{"id": "kessel", "type": "kessel", "level": "combat/kessel_road", "tier": 1, "know": 2, "event": true, "name": "KESSEL ROAD: DEPUTY VASS", "line": "Deputy Vass drives through the Kessel Road roadblock. One chance."}
 	],
 	"popups": {"start": 2, "max": 7, "fade_days": [6, 9], "types": {"bar": 3, "office": 3, "clinic": 2, "gun_shop": 2, "police": 1, "library": 1}},
@@ -94,6 +95,8 @@
 				{"w": 3, "type": "blueprint", "id": "any", "label": "an old manual with a recipe in it"},
 				{"w": 1, "type": "intel", "tag": "names", "name": "lending_cards_%d", "worth": "Who reads what. The Bureau keeps the same list.", "label": "lending cards"}
 			]},
+		"mast": {"time": "night", "shut": [0, 0], "heat": 3.0, "destroy": false, "crates": [0, 0], "tier": [2, 2], "good_rooms": [], "loot": [], "site": true},
+		"transformer": {"time": "night", "shut": [0, 0], "heat": 2.0, "destroy": false, "crates": [0, 0], "tier": [1, 2], "good_rooms": [], "loot": [], "site": true},
 		"kessel": {"time": "night", "shut": [0, 0], "heat": 2.0, "destroy": false, "crates": [0, 0], "tier": [1, 1], "good_rooms": [], "loot": []}
 	},
 	"rare": {"chance": 0.12, "per_tier": 0.08,

@@ -134,6 +134,9 @@ func _draw() -> void:
 	var L := _list()
 	sel = clampi(sel, 0, maxi(0, L.size() - 1))
 	P.text(self, Vector2(6, 3), "TARGETS  (%d)" % L.size(), P.INK)
+	var sab := Targets.Sabotage.status_line(state())          # A1: the mast down, dark districts
+	if sab != "":
+		P.text(self, Vector2(LIST_W + 6, 3), P.fit(sab, size.x - LIST_W - 126), P.BAD)
 	P.text(self, Vector2(LIST_W - 120, 3), "%d action%s left tonight" % [int(state().actions), "" if int(state().actions) == 1 else "s"], P.INK_DIM, HORIZONTAL_ALIGNMENT_RIGHT, 116)
 	var map_r := Rect2(size.x - 112, 2, 106, 13)
 	draw_rect(map_r, P.PETROL_L if map_r.has_point(hover) else P.PETROL)
@@ -146,7 +149,7 @@ func _draw() -> void:
 		draw_rect(r, P.FACE_D, false, 1.0)
 		P.text(self, r.position + Vector2(4, 2), P.fit(str(t["name"]), r.size.x - 8), P.INK)
 		var stt := _status(t)
-		var B: Dictionary = load("res://v2/sim/building_gen.gd").data().get("types", {}).get(t["type"], {})
+		var B: Dictionary = load("res://v2/sim/building_gen.gd").type_def(str(t["type"]))
 		P.text(self, r.position + Vector2(4, 15), P.fit("%s  %s" % [str(B.get("name", "Roadblock")).to_upper(), "*".repeat(int(t["tier"]))], 110), P.INK_DIM)
 		P.text(self, r.position + Vector2(r.size.x - 64, 15), stt[0], stt[1], HORIZONTAL_ALIGNMENT_RIGHT, 60)
 		# knowing: four pips
@@ -172,10 +175,12 @@ func _detail(t: Dictionary, r: Rect2) -> void:
 	var w := r.size.x - 12
 	P.text(self, Vector2(x, y), P.fit(str(t["name"]), w), P.COPPER)
 	y += 12
-	var B: Dictionary = load("res://v2/sim/building_gen.gd").data().get("types", {}).get(t["type"], {})
+	var B: Dictionary = load("res://v2/sim/building_gen.gd").type_def(str(t["type"]))
 	P.text(self, Vector2(x, y), P.fit("%s on %s   tier %d   %s" % [str(B.get("name", "Roadblock")), str(t.get("street", "?")), int(t["tier"]), SOURCE.get(str(t["source"]), "")], w), P.INK_DIM)
 	y += 14
 	y = _wrap(str(t.get("line", "")), x, y, w, P.INK, 3)
+	if Targets.Sabotage.is_site_type(str(t["type"])):
+		y = _wrap(Targets.Sabotage.promise(t), x, y, w, P.COPPER, 3)          # A1: what dropping it does
 	if str(t.get("district", "")) != "":
 		var L := Targets.Town.layout(state())
 		var dn := str(Targets.Town.district(L, str(t["district"])).get("name", t["district"]))

@@ -28,7 +28,7 @@ Placeholder text is fine (mark it PLACEHOLDER); placeholder systems are not.
 
 | ID | needs | status | node |
 |---|---|---|---|
-| A1 | - | todo | **Sabotage** (V6.1): outdoor generator for a radio mast compound and a transformer yard (fence, gate, hut, floodlights); the charge (E2's first recipe, or a stopgap supply) carried in a rig; plant takes seconds and a fighter; a fuse clock; their reaction squad arrives in waves from the road: hold the line, then leave. Town effects: mast down = no reinforcement waves and no regime broadcasts for N nights; transformer down = district dark (cameras off, patrols fewer, night trips easier). On the Targets app and the map. |
+| A1 | - | done | **Sabotage** (V6.1): outdoor generator for a radio mast compound and a transformer yard (fence, gate, hut, floodlights); the charge (E2's first recipe, or a stopgap supply) carried in a rig; plant takes seconds and a fighter; a fuse clock; their reaction squad arrives in waves from the road: hold the line, then leave. Town effects: mast down = no reinforcement waves and no regime broadcasts for N nights; transformer down = district dark (cameras off, patrols fewer, night trips easier). On the Targets app and the map. |
 | A2 | - | todo | **Their army**: an enemy roster with real differences: conscripts (many, bad), police (pistols, shotguns, cars), Bureau (good, never give up, flank), army squads (rifles, an LMG that suppresses, a grenadier, an NCO whose death breaks them). Squad-level enemy behaviour: an NCO gives orders, they bound, they throw grenades at cover you sit in too long. Who shows up depends on heat and district. |
 | A3 | A2 | todo | **Grenades, smoke and heavier guns**: frag (cover isn't safe forever), smoke (blocks sight both ways: cross open ground), LMG suppression on our side, a shotgun breach. Shouts/orders to use them. Thrown arcs you can see. |
 | A4 | A1 | todo | **Propaganda** (V6.2): camera carrier, "good shots" scored live (the flag down, the officer, the crowd), a mural/banner op where the painter works on a clock while you hold the street; Nod followers and district mood from the footage; the regime answers on the news (D1). |
@@ -87,3 +87,7 @@ Placeholder text is fine (mark it PLACEHOLDER); placeholder systems are not.
 
 ## Done log
 (the loop adds one line per finished node here)
+- 2026-12-07 **A1 Sabotage**: generated mast compound + transformer yard (v2/sim/site_gen.gd, data/v2/sites.json), the
+  sapper/fuse/radio/waves/pulling/blast in the fight (v2/combat/sabotage.gd), the mast silence and dark districts on
+  the town (v2/sim/sabotage.gd), Hollin Mast + a substation per front district on the Targets app, plan sheet sketch,
+  title button. Bots: bot_sabotage (x2), bot_sabotage_town. Design: docs/depth/A1.md.

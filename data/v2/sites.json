@@ -1,0 +1,92 @@
+{
+	"_note": "A1 sabotage (docs/depth/A1.md): outdoor sites made by v2/sim/site_gen.gd, fought with v2/combat/sabotage.gd, their effects on the town in v2/sim/sabotage.gd. Claude's numbers, for the user to tweak. Names, briefs and barks are PLACEHOLDERS for the user to rewrite.",
+	"types": {
+		"mast": {
+			"name": "Relay mast",
+			"names": ["THE HOLLIN MAST", "RELAY MAST 7", "THE HILL MAST"],
+			"brief": "PLACEHOLDER: {name} on {street}. Every state broadcast and police radio in the district goes through it. Drop two of its three legs and it comes down.",
+			"w": [18, 22], "d": [14, 17],
+			"plant": {"kind": "footing", "count": 3, "need": 2, "name": "LEG", "names": ["NORTH LEG", "EAST LEG", "WEST LEG"]},
+			"fuse": 45, "blast_r": 7.5,
+			"guards": [2, 2], "shift_guards": [4, 4],
+			"camo": ["regime_low"], "head": ["helmet", "cap"], "weapons": {"carbine": 1, "bolt_rifle": 1, "pistol": 1}, "acc": [0.55, 0.75],
+			"guard_title": ["sentry", "signaller", "corporal"],
+			"engineers": 2,
+			"floods": 4,
+			"clutter": [["cable_drum", 3], ["crate", 3], ["barrel", 2]],
+			"objective_text": "Blow two of the mast's legs, hold, get out",
+			"done_line": "THE MAST IS DOWN",
+			"heat": 3.0
+		},
+		"transformer": {
+			"name": "Substation",
+			"names": ["SUBSTATION {d}", "{d} GRID YARD", "TRANSFORMER YARD {n}"],
+			"brief": "PLACEHOLDER: {name} on {street}. The power for the whole district comes through two transformers in a fenced yard. Kill one and the lights go out; kill both and it stays out.",
+			"w": [16, 19], "d": [11, 13],
+			"plant": {"kind": "transformer", "count": 2, "need": 1, "name": "TRANSFORMER", "names": ["TRANSFORMER A", "TRANSFORMER B"]},
+			"fuse": 35, "blast_r": 6.5,
+			"guards": [1, 2], "shift_guards": [3, 3],
+			"camo": ["regime_low", "navy"], "head": ["cap"], "weapons": {"pistol": 2, "pump_shotgun": 1}, "acc": [0.5, 0.65],
+			"guard_title": ["watchman", "guard"],
+			"engineers": 1,
+			"floods": 3,
+			"clutter": [["cable_drum", 2], ["crate", 2], ["barrel", 3]],
+			"objective_text": "Blow a transformer (both if you can), get out",
+			"done_line": "THE DISTRICT IS DARK",
+			"heat": 2.0
+		}
+	},
+	"hours": [
+		{"id": "night", "title": "02:00  DEAD OF NIGHT", "line": "A short watch, floodlights on. When they call it in, the cars are slow to come.", "daylight": false, "wave_mult": 1.25},
+		{"id": "shift", "title": "19:00  SHIFT CHANGE", "line": "Both watches at the gate, engineers still at work inside the fence. The cars come fast.", "daylight": false, "wave_mult": 1.0}
+	],
+	"entries": {
+		"gate": {"title": "THE GATE", "line": "Straight up the road to the gate by the guard hut. Closest to the charges, first to meet the cars."},
+		"back": {"title": "THE BACK FENCE", "line": "Across the field behind, through the wire. A long way to the road, so the cars reach you late."},
+		"ditch": {"title": "THE DITCH", "line": "Along the drainage ditch on the west side, through the wire there. Dark all the way."}
+	},
+	"waves": [
+		{"at": 35, "who": "police", "n": [2, 3]},
+		{"at": 85, "who": "army", "n": [3, 4]},
+		{"at": 140, "who": "bureau", "n": [3, 3]}
+	],
+	"radio_t": 6.0,
+	"late_call": 35.0,
+	"plant_t": 7.0, "plant_per_tech": 1.0, "plant_min": 4.0,
+	"pull_t": 5.0, "pull_every": 8.0,
+	"rosters": {
+		"police": {"kind": "guard", "title": ["constable", "sergeant"], "camo": ["navy"], "head": ["cap"], "weapons": {"pistol": 2, "pump_shotgun": 1}, "acc": [0.5, 0.65], "plate": 0.0, "car": [0.18, 0.2, 0.32]},
+		"army": {"kind": "guard", "title": ["private", "lance corporal", "corporal"], "camo": ["regime_low"], "head": ["helmet"], "weapons": {"bolt_rifle": 2, "carbine": 1}, "acc": [0.65, 0.8], "plate": 0.6, "car": [0.26, 0.29, 0.22]},
+		"bureau": {"kind": "bureau", "title": ["Bureau officer", "Bureau agent"], "camo": ["black"], "head": ["none"], "weapons": {"carbine": 1, "smg": 1}, "acc": [0.75, 0.9], "plate": 1.0, "car": [0.08, 0.08, 0.09]}
+	},
+	"barks": {
+		"plant_go": ["Going for the {spot}. Cover me.", "Moving to the {spot}!"],
+		"planting": ["Setting the charge...", "Wiring it, give me a few seconds."],
+		"planted": ["Charge on the {spot}!", "{spot}'s set!"],
+		"fuse": ["Fuse is lit! {t} seconds! Get clear!", "It's burning! {t} seconds, back, back!"],
+		"radio": ["Base, base, we are under attack at the {site}!", "Contact at the {site}! Send everyone!"],
+		"late": ["They never got the call out.", "The hut's quiet. Nobody called it in."],
+		"wave": ["Cars on the road! {n} of them getting out!", "Here they come, {who} on the road!"],
+		"pull": ["Get to the charge! Pull it!", "Cut the wire, go!"],
+		"pulled": ["They pulled the charge on the {spot}!"],
+		"boom_mast": ["She's going over! Out, out, out!", "Mast's down! Move!"],
+		"boom_transformer": ["Lights out! Go, go!", "That's the grid. We're leaving!"],
+		"no_charges": ["We've got nothing left to blow it with!"]
+	},
+	"effects": {
+		"mast_nights": 4, "mast_partial_nights": 1,
+		"dark_nights": 3, "dark_full_nights": 5,
+		"wave_less": 1, "wave_later": 30,
+		"attack_chance_mult": 0.5, "attack_strength_mult": 0.75,
+		"heat_mult": 0.75,
+		"silence_mood": 1, "silence_followers": 4,
+		"dark_mood": -1,
+		"repair_reinforce": 1
+	},
+	"ledger": {
+		"silence": "PLACEHOLDER: No state broadcast again tonight. People listened to Nod instead.",
+		"silence_end": "PLACEHOLDER: The mast is back up. The state radio is on again, louder than before.",
+		"dark": "PLACEHOLDER: {d} is still dark. Their patrols stay on the main roads; people curse the cold fridges.",
+		"dark_end": "PLACEHOLDER: The lights came back on in {d}. They've put guards on the substation."
+	}
+}

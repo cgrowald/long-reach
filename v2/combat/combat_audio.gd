@@ -52,6 +52,12 @@ static func get_sound(kind: String) -> AudioStream:
 			thump = 1.0
 			tail = 0.15
 			pitch = 0.6
+		"blast":
+			len_s = 2.6
+			crack = 1.0
+			thump = 1.6
+			tail = 1.1
+			pitch = 0.42
 		"bang":
 			len_s = 1.4
 			crack = 1.0

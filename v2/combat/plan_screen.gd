@@ -300,6 +300,33 @@ func _sketch(box: Rect2) -> void:
 		sheet.draw_line(p - along * hw, p + along * hw, Pal.PAPER.lightened(0.04), 2.5)
 		if d.get("locked", false):
 			sheet.draw_line(p - along * hw, p + along * hw, Color(RED, 0.7), 1.0)
+	# A1 sites: the fence in pencil (the way in through the wire ringed), what stands inside, the road
+	if lv.has("site"):
+		var cut: Array = []
+		for e in plan.get("entries", []):
+			if pick["entry"] == str(e["id"]):
+				cut = e.get("cut", [])
+		for rm in rooms:
+			if rm.get("outdoor", false) and str(rm["id"]) in ["road", "west", "east", "back"]:
+				var a: Array = rm["rect"]
+				var c0: Vector2 = to.call((float(a[0]) + float(a[2])) * 0.5, (float(a[1]) + float(a[3])) * 0.5)
+				Pal.text(sheet, c0 - Vector2(40, 3), str(rm["name"]), 5, Color(PENCIL, 0.55), HORIZONTAL_ALIGNMENT_CENTER, 80)
+		for c in lv.get("cover", []):
+			var cp: Vector2 = to.call(float(c["pos"][0]), float(c["pos"][1]))
+			var k := str(c["kind"])
+			if k == "fence":
+				var half := float(c.get("len", 2.5)) * 0.5 * sc
+				var dirv := Vector2(0, 1) if absf(float(c.get("turn", 0.0)) - 90.0) < 1.0 else Vector2(1, 0)
+				var cut_here: bool = cut.has(str(c.get("id", "")))
+				sheet.draw_dashed_line(cp - dirv * half, cp + dirv * half, Color(RED, 0.9) if cut_here else Color(PENCIL, 0.75), 2.0 if cut_here else 1.2, 3.0)
+			elif k in ["footing", "transformer"]:
+				var sz := 1.4 if k == "footing" else 2.8
+				sheet.draw_rect(Rect2(cp - Vector2(sz, sz * 0.7) * 0.5 * sc, Vector2(sz, sz * 0.7) * sc), Color(PENCIL, 0.8), false, 1.2)
+			elif k == "car":
+				sheet.draw_rect(Rect2(cp - Vector2(2.1, 0.9) * sc, Vector2(4.2, 1.8) * sc), Color(PENCIL, 0.35), false, 1.0)
+		for sp in lv.get("objective", {}).get("spots", []):
+			var spp: Vector2 = to.call(float(sp["at"][0]), float(sp["at"][1]))
+			sheet.draw_circle(spp, 3.0, Color(RED, 0.25))
 	# what you came for
 	var ob: Array = lv.get("objective", {}).get("pos", [])
 	if ob.size() == 2:

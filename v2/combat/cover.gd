@@ -25,6 +25,12 @@ const KINDS := {
 	"barrel": {"size": Vector3(0.62, 1.0, 0.62), "protect": 0.55, "col": Color(0.25, 0.3, 0.38)},
 	"low_wall": {"size": Vector3(3.0, 1.0, 0.3), "protect": 0.9, "col": Color(0.5, 0.46, 0.4)},
 	"booth": {"size": Vector3(2.0, 2.4, 2.0), "protect": 1.0, "col": Color(0.33, 0.36, 0.3), "tall": true},
+	# A1 sabotage sites (v2/sim/site_gen.gd): chain-link you can't walk through but see and shoot through,
+	# the mast's concrete leg footings, transformers (tall: they block sight), cable drums
+	"fence": {"size": Vector3(2.5, 2.2, 0.1), "protect": 0.0, "col": Color(0.46, 0.48, 0.46), "nospots": true, "nobody": true},
+	"footing": {"size": Vector3(1.4, 0.9, 1.4), "protect": 0.95, "col": Color(0.5, 0.49, 0.45)},
+	"transformer": {"size": Vector3(2.8, 2.5, 1.9), "protect": 1.0, "col": Color(0.32, 0.36, 0.33), "tall": true},
+	"cable_drum": {"size": Vector3(1.4, 1.4, 0.9), "protect": 0.7, "col": Color(0.42, 0.32, 0.2)},
 }
 
 var level: Node3D
@@ -47,7 +53,7 @@ func build(p_level: Node3D, specs: Array) -> void:
 		var yaw := deg_to_rad(float(s.get("turn", 0.0)))
 		var c := Vector3(p[0], 0, p[1])
 		var piece := {"kind": k, "center": c, "half": Vector2(size.x, size.z) * 0.5, "yaw": yaw, "h": size.y,
-			"protect": float(kd["protect"]), "tall": kd.get("tall", false)}
+			"protect": float(kd["protect"]), "tall": kd.get("tall", false), "id": str(s.get("id", ""))}
 		piece["body"] = _mesh(k, size, c, yaw, kd["col"], piece["tall"])
 		pieces.append(piece)
 	if _kit:
@@ -101,8 +107,8 @@ func impact(a: Vector3, b: Vector3) -> Variant:
 func _spots() -> void:
 	for i in pieces.size():
 		var pc: Dictionary = pieces[i]
-		if pc["tall"] and pc["kind"] == "booth":
-			pass
+		if (KINDS.get(pc["kind"], {}) as Dictionary).get("nospots", false):
+			continue                 # a fence: nobody hides behind chain-link
 		var hx: float = pc["half"].x
 		var hz: float = pc["half"].y
 		var off := 0.5
@@ -287,6 +293,8 @@ func _mesh(kind: String, size: Vector3, c: Vector3, yaw: float, col: Color, tall
 		model.scale = size / (NATIVE[kind] as Vector3)
 	else:
 		_blocks(kind, size, root, mat, col)
+	if (KINDS.get(kind, {}) as Dictionary).get("nobody", false):
+		return null              # rounds go straight through
 	return _body(kind, size, root, tall)
 
 
@@ -315,6 +323,56 @@ func _blocks(kind: String, size: Vector3, root: Node3D, mat: Material, col: Colo
 			level.box(Vector3(size.x, size.y * 0.35, size.z), Vector3(0, size.y * 0.175, 0), mat, Vector3.ZERO, false, root)
 			level.box(Vector3(size.x, size.y * 0.65, size.z * 0.45), Vector3(0, size.y * 0.67, 0), mat, Vector3.ZERO, false, root)
 			level.box(Vector3(size.x * 0.98, 0.12, size.z * 0.47), Vector3(0, size.y * 0.6, 0), level.flat(Color(0.75, 0.6, 0.15)), Vector3.ZERO, false, root)
+		"fence":
+			# posts, a see-through mesh panel, a top rail and a strand of wire
+			var post: Material = level.flat(col.darkened(0.3))
+			for px in [-size.x * 0.5, size.x * 0.5]:
+				level.box(Vector3(0.1, size.y, 0.1), Vector3(px, size.y * 0.5, 0), post, Vector3.ZERO, false, root)
+			var net := StandardMaterial3D.new()
+			net.albedo_color = Color(col.r * 1.3, col.g * 1.3, col.b * 1.3, 0.42)
+			net.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			net.cull_mode = BaseMaterial3D.CULL_DISABLED
+			net.roughness = 0.9
+			level.box(Vector3(size.x, size.y - 0.15, 0.015), Vector3(0, (size.y - 0.15) * 0.5 + 0.05, 0), net, Vector3.ZERO, false, root)
+			level.box(Vector3(size.x, 0.04, 0.04), Vector3(0, size.y - 0.1, 0), post, Vector3.ZERO, false, root)
+			level.box(Vector3(size.x, 0.02, 0.02), Vector3(0, size.y + 0.12, 0.05), level.flat(Color(0.55, 0.55, 0.52)), Vector3.ZERO, false, root)
+		"footing":
+			level.box(Vector3(size.x, size.y, size.z), Vector3(0, size.y * 0.5, 0), mat, Vector3.ZERO, false, root)
+			level.box(Vector3(size.x * 1.1, 0.1, size.z * 1.1), Vector3(0, 0.05, 0), level.flat(col.darkened(0.2)), Vector3.ZERO, false, root)
+			level.box(Vector3(0.28, 1.4, 0.28), Vector3(0, size.y + 0.7, 0), level.flat(Color(0.38, 0.22, 0.14)), Vector3.ZERO, false, root)
+			for bx in [-1.0, 1.0]:
+				for bz in [-1.0, 1.0]:
+					level.box(Vector3(0.07, 0.12, 0.07), Vector3(bx * 0.22, size.y + 0.06, bz * 0.22), level.flat(Color(0.2, 0.2, 0.2)), Vector3.ZERO, false, root)
+		"transformer":
+			level.box(Vector3(size.x, size.y * 0.75, size.z), Vector3(0, size.y * 0.375, 0), mat, Vector3.ZERO, false, root)
+			for k in 7:
+				level.box(Vector3(0.05, size.y * 0.6, size.z + 0.3), Vector3(-size.x * 0.42 + k * size.x * 0.14, size.y * 0.35, 0), level.flat(col.darkened(0.25)), Vector3.ZERO, false, root)
+			level.box(Vector3(size.x * 0.7, 0.35, size.z * 0.5), Vector3(0, size.y * 0.8, 0), level.flat(col.darkened(0.1)), Vector3.ZERO, false, root)
+			for ix in [-0.6, 0.0, 0.6]:
+				level.box(Vector3(0.14, 0.55, 0.14), Vector3(ix, size.y * 0.8 + 0.45, 0), level.flat(Color(0.55, 0.42, 0.3)), Vector3.ZERO, false, root)
+			level.box(Vector3(0.5, 0.35, 0.02), Vector3(0.4, size.y * 0.45, size.z * 0.5 + 0.02), level.flat(Color(0.85, 0.7, 0.1)), Vector3.ZERO, false, root)
+		"cable_drum":
+			for sx in [-1.0, 1.0]:
+				var disc := MeshInstance3D.new()
+				var cm := CylinderMesh.new()
+				cm.top_radius = size.y * 0.5
+				cm.bottom_radius = size.y * 0.5
+				cm.height = 0.08
+				disc.mesh = cm
+				disc.material_override = mat
+				disc.position = Vector3(0, size.y * 0.5, sx * (size.z * 0.5 - 0.04))
+				disc.rotation.x = PI * 0.5
+				root.add_child(disc)
+			var core := MeshInstance3D.new()
+			var cc := CylinderMesh.new()
+			cc.top_radius = size.y * 0.33
+			cc.bottom_radius = size.y * 0.33
+			cc.height = size.z - 0.1
+			core.mesh = cc
+			core.material_override = level.flat(Color(0.12, 0.12, 0.12))
+			core.position = Vector3(0, size.y * 0.5, 0)
+			core.rotation.x = PI * 0.5
+			root.add_child(core)
 		_:
 			level.box(size, Vector3(0, size.y * 0.5, 0), mat, Vector3.ZERO, false, root)
 

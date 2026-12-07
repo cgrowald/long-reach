@@ -22,6 +22,9 @@ What it runs, in order:
 4. **Bots** (`tests/bot_*.gd`, `--headless --fixed-fps 60`), each prints one `PASS` or `FAIL` line:
    - `bot_kessel_line.gd`: Kessel Road with a proper set-up; PASS = the deputy taken, nobody dead.
    - `bot_building.gd gen:office:123` and `gen:bar:77`: generated building raids; PASS = success.
+   - `bot_sabotage.gd site:mast:5 night gate` and `site:transformer:9 shift back`: A1 sabotage sites;
+     PASS = enough charges went off and the team got out.
+   - `bot_sabotage_town.gd`: A1's effects on the town (mast down, dark district, repair); rules only.
 
 **PASS means:** smoke 0 errors, every script compiles, every bot prints PASS. Exit code 0.
 

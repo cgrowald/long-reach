@@ -75,6 +75,11 @@ func _build() -> void:
 		if game.has_meta("fight_plan"):
 			game.remove_meta("fight_plan")
 		game.goto("res://v2/combat/plan_screen.tscn"), game))
+	v.add_child(Kit.button("Combat: sabotage (mast or substation)", func() -> void:
+		game.set_meta("fight_level", "site:%s:%d" % [["mast", "transformer"][randi() % 2], randi() % 100000])
+		if game.has_meta("fight_plan"):
+			game.remove_meta("fight_plan")
+		game.goto("res://v2/combat/plan_screen.tscn"), game))
 	v.add_child(Kit.button("Combat: roadblock (cover test)", func() -> void:
 		game.set_meta("fight_level", "combat/roadblock_test")
 		game.goto("res://v2/combat/fight.tscn"), game))

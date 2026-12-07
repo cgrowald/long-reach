@@ -24,6 +24,7 @@ const CivAI := preload("res://v2/combat/civ_ai.gd")
 const BuildingGen := preload("res://v2/sim/building_gen.gd")
 const Targets := preload("res://v2/sim/targets.gd")
 const Line := preload("res://v2/combat/line.gd")
+const Sabotage := preload("res://v2/combat/sabotage.gd")
 const DEPLOY_R := 7.0
 
 const SHOUTS := [
@@ -93,6 +94,7 @@ var show_board := false           # M: the paper ops board over the overview (or
 var _pan_drag := false
 var _pan_last := Vector2.ZERO
 var line                          # the line (v2/combat/line.gd): sectors, pairs, nerve, hold fire
+var sab = null                    # A1: a sabotage op (v2/combat/sabotage.gd): charges, the fuse, their waves
 var mark_mode := false            # the next click on the overview puts the mark down
 var _deploy_btns: Array = []      # [Rect2, id]
 var _drag_kind := ""              # move (deploy), plan (paused), select, sector
@@ -148,6 +150,10 @@ func _ready() -> void:
 	line.setup(squad, enemies, level, _toward(), set_up)
 	en.line = line
 	line.said.connect(_event)
+	if str(data.get("objective", {}).get("kind", "")) == "sabotage":
+		sab = Sabotage.new()
+		sab.setup(self)
+		sab.said.connect(_event)
 	if set_up:
 		phase = "deploy"              # an open place: set your people up first (V6-2)
 		paused = true
@@ -253,6 +259,23 @@ func _spawn() -> void:
 		c.rotation.y = c.face_yaw
 		c.said.connect(_on_said)
 		civilians.append(c)
+
+
+## Someone who turns up mid-fight (A1: the reaction waves): an actor, a mind, the same signals.
+func spawn_enemy(d: Dictionary) -> Node3D:
+	var a: Node3D = Actor.new()
+	world.add_child(a)
+	a.setup_actor(d, "them", level)
+	a.set_meta("def", d)
+	var p: Array = d["pos"]
+	a.position = Vector3(float(p[0]), 0, float(p[1]))
+	a.face_yaw = float(d.get("yaw", 0.0))
+	a.rotation.y = a.face_yaw
+	_wire(a)
+	enemies.append(a)
+	en.add(a)
+	a.set_process(not paused)
+	return a
 
 
 func _wire(a: Node3D) -> void:
@@ -404,6 +427,8 @@ func _process(delta: float) -> void:
 		en.tick(delta)
 		line.tick(delta)
 		sq.tick(delta)
+		if sab:
+			sab.tick(delta)
 		if op:
 			op.tick(delta)
 		_separate()
@@ -941,7 +966,7 @@ func _draw_hud() -> void:
 	hud.draw_colored_polygon(PackedVector2Array([dc + Vector2(0, -5), dc + Vector2(5, 0), dc + Vector2(0, 5), dc + Vector2(-5, 0)]), UI_AMBER)
 	hud.draw_colored_polygon(PackedVector2Array([dc + Vector2(0, -2.5), dc + Vector2(2.5, 0), dc + Vector2(0, 2.5), dc + Vector2(-2.5, 0)]), UI_PANEL)
 	Pal.text(hud, Vector2(cx + 10, tb.position.y + 1), obj, 8, UI_AMBER, HORIZONTAL_ALIGNMENT_LEFT, tb.end.x - cx - 140)
-	Pal.text(hud, Vector2(cx + 10, tb.position.y + 12), _task_text(), 8, UI_DIM, HORIZONTAL_ALIGNMENT_LEFT, tb.end.x - cx - 140)
+	Pal.text(hud, Vector2(cx + 10, tb.position.y + 12), sab.hud_line() if sab else _task_text(), 8, Color(1.0, 0.55, 0.4) if sab and (sab.fuse >= 0.0 or sab.call_t >= 0.0) else UI_DIM, HORIZONTAL_ALIGNMENT_LEFT, tb.end.x - cx - 140)
 	var pr := Rect2(tb.end.x - 118, tb.position.y + 4, 16, 16)
 	hud.draw_rect(pr, UI_LINE, false, 1.0)
 	if paused:
@@ -1348,7 +1373,10 @@ func _target_results() -> Array:
 		st.supplies["charge"] = int(st.supplies["charge"]) - 1
 		burned = true
 	var hurt := civilians.filter(func(c) -> bool: return c.state in ["dead", "down"]).size()
-	notes.append_array(Targets.after_hit(st, target, {"outcome": outcome, "burned": burned, "civ_hurt": hurt}))
+	var res := {"outcome": outcome, "burned": burned, "civ_hurt": hurt}
+	if sab:
+		res.merge(sab.result())          # A1: what went off decides what the town gets
+	notes.append_array(Targets.after_hit(st, target, res))
 	return notes
 
 
@@ -1444,6 +1472,8 @@ func _draw_overview() -> void:
 		if line:
 			line.draw(hud, overview, oi, NAME_COL)
 			_draw_line_extras(oi)
+		if sab:
+			sab.draw(hud, overview, oi)
 		overview.draw_squad(hud, oi, NAME_COL, _main_actor())
 	var title := "OVERVIEW" if overview == null or overview.mode == "overview" else "HQ DRONE"
 	Pal.text(hud, mr.position + Vector2(5, 2), title, 9, UI_AMBER)
@@ -1474,7 +1504,15 @@ func _on_leave_chosen(id: String) -> void:
 			barks.append({"name": "YOU", "text": "Drop it. Everybody out, now!", "t": 0.0, "col": Color(1, 1, 1)})
 			if op:
 				op.choose("everyone")
-			sq.order("fallback", null, [], true)
+			if sab:
+				sq.bound_out(true)           # open ground: straight back to where we came in
+			else:
+				sq.order("fallback", null, [], true)
+		"light":
+			shout_log.append({"t": t_op, "text": "YOU: LIGHT WHAT'S ON"})
+			barks.append({"name": "YOU", "text": "Light what you've got and get clear!", "t": 0.0, "col": Color(1, 1, 1)})
+			if sab:
+				sab.light_now()
 
 
 ## The headline of the report: the three ways out the game recognises.
@@ -1487,6 +1525,8 @@ func _leave_headline() -> String:
 		"everyone":
 			return "GOT EVERYONE OUT" + ("" if sq.have_objective else "  (job not done)")
 		_:
+			if sab:
+				return (str(data.get("objective", {}).get("done_line", "IT'S DOWN")) if sab.blown >= sab.need else ("ONLY DAMAGED" if sab.blown > 0 else "NOTHING WENT OFF")) + ("" if outcome == "success" else "  (and we got out)")
 			if sq.vip_outcome != "":
 				return ("WE HAVE THE DEPUTY" if sq.vip_outcome == "taken" else "THE DEPUTY IS DEAD") + ("" if outcome == "success" else "  (but we didn't get out clean)")
 			if not target.is_empty():
@@ -1526,6 +1566,9 @@ func _apply_plan(src: Dictionary) -> Dictionary:
 	for en_ in pl["entries"]:
 		if en_["id"] == entry:
 			d["start"] = {"pos": en_["pos"], "facing": 0.0}
+			var cuts: Array = en_.get("cut", [])          # A1: a way in through the wire takes that fence piece out
+			if not cuts.is_empty():
+				d["cover"] = (d.get("cover", []) as Array).filter(func(c: Dictionary) -> bool: return not cuts.has(str(c.get("id", ""))))
 			for dr in d["doors"]:
 				if (en_.get("unlock", []) as Array).has(dr["id"]):
 					dr["locked"] = false

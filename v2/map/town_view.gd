@@ -464,6 +464,8 @@ func _patrols() -> void:
 		var n := 1 + int(float(state.attention) / 40.0) + (1 if d["role"] == "ministry" else 0)
 		if Town.held(state, d["id"]):
 			n = maxi(0, n / 2)                     # held: fewer patrols (V5-5)
+		if load("res://v2/sim/sabotage.gd").dark(state, str(d["id"])):
+			n = maxi(0, n / 2)                     # A1: a dark district: they keep to the main roads
 		var blocks: Array = L["buildings"].filter(func(b: Dictionary) -> bool: return b["district"] == d["id"])
 		for k in n:
 			if blocks.is_empty():
