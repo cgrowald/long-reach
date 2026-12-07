@@ -25,8 +25,9 @@ const IntelMarket := preload("res://v2/sim/intel_market.gd")
 const Town := preload("res://v2/sim/town.gd")
 const Sabotage := preload("res://v2/sim/sabotage.gd")
 const SiteGen := preload("res://v2/sim/site_gen.gd")
+const Army := preload("res://v2/sim/army.gd")
 
-const WEAPON_SCORE := {"": 0.4, "pipe": 0.4, "pistol": 1.0, "pump_shotgun": 1.4, "bolt_rifle": 1.2, "smg": 1.8, "carbine": 2.2, "bench_rifle": 2.2}
+const WEAPON_SCORE := {"": 0.4, "pipe": 0.4, "pistol": 1.0, "pump_shotgun": 1.4, "bolt_rifle": 1.2, "smg": 1.8, "carbine": 2.2, "bench_rifle": 2.2, "lmg": 3.0, "marksman": 1.8}
 const ROSTER_TYPE := {"office": "office", "shop": "gun_shop", "clinic": "clinic", "police": "police"}
 
 
@@ -197,6 +198,8 @@ static func level_for(state: RefCounted, t: Dictionary) -> Dictionary:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = _insides_seed(t) + 11
 	_harden(state, t, lv, rng)
+	if str(t.get("level", "")) == "":
+		Army.station(state, t, lv, rng)        # A2: a squad billeted there (tier or heat): soldiers, not just the watch
 	_crates(state, t, lv, rng)
 	if Sabotage.dark(state, str(t.get("district", ""))):
 		Sabotage.darken(lv)              # A1: the substation's down: no cameras, no lamps, one man fewer
@@ -473,6 +476,23 @@ static func ready_read(state: RefCounted, t: Dictionary, lv: Dictionary, hour: S
 	if seen.is_empty():
 		word = "READY"
 	var lines: Array = [us, "Them: %d seen (%s), maybe more." % [seen.size(), _kit_words(tk)] if not seen.is_empty() else "Them: nobody seen."]
+	# A2: who's billeted there, and whether you've met their officer before
+	if str(lv.get("stationed", "")) != "":
+		var roles := {}
+		for e in lv.get("enemies", []):
+			if e.get("stationed", false):
+				roles[str(e.get("role", ""))] = true
+		var heavy: Array = []
+		if roles.has("mg"):
+			heavy.append("a machine gun")
+		if roles.has("grenadier"):
+			heavy.append("grenades")
+		lines.append("Billeted there tonight: %s%s." % [str(lv["stationed"]), (" (" + ", ".join(PackedStringArray(heavy)) + ")") if not heavy.is_empty() else ""])
+		if word == "READY" and roles.has("mg"):
+			word = "RISKY"
+	for e in lv.get("enemies", []):
+		if e.get("returning", false):
+			lines.append("%s leads them. You've met him before." % str(e.get("name", "")).capitalize())
 	lines.append_array(sab_lines)
 	if not sab_lines.is_empty() and str(sab_lines[0]).ends_with("cage."):
 		word = "NOT READY"
@@ -531,6 +551,7 @@ static func after_hit(state: RefCounted, t: Dictionary, res: Dictionary) -> Arra
 	var Krall = load("res://v2/sim/krall.gd")
 	t["hits"] = int(t.get("hits", 0)) + 1
 	var heat := float(K.get("heat", 1.0)) * Sabotage.heat_mult(state)         # A1: with the mast down, word travels slowly
+	lines.append_array(Army.after_op(state, t, res.get("officers", [])))      # A2: the men who led them
 	if K.get("site", false):
 		# A1 sabotage: nothing to carry home; what blew decides what the town gets (v2/sim/sabotage.gd)
 		if outcome == "success":

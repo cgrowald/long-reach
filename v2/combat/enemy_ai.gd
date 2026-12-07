@@ -10,6 +10,7 @@ const LINES := {
 	"bureau_alert": ["Bureau! Drop your weapons!", "Contact! Hold them here!"],
 	"surrender": ["Don't shoot! I give up!", "Okay! Okay! I'm down!", "Please, I've got kids!"],
 	"flee": ["I'm out, I'm out!", "Not paid enough for this!"],
+	"police_alert": ["Armed police! Drop it!", "Police! On the ground!"],
 }
 
 var enemies: Array = []
@@ -35,7 +36,10 @@ func setup(p_enemies: Array, p_fighters: Array, p_level: Node3D) -> void:
 ## Give one of them a mind (at the start, and for anyone who arrives mid-fight: A1's reaction waves).
 func add(e) -> void:
 	var d: Dictionary = e.get_meta("def")
-	e.set_meta("ai", {"mode": d.get("state", "idle"), "morale": 1.0 if e.kind == "bureau" else (0.55 if d.get("timid", false) else 0.85),
+	var morale := 1.0 if e.kind == "bureau" else (0.55 if d.get("timid", false) else 0.85)
+	if d.has("morale"):
+		morale = float(d["morale"]) * (0.7 if d.get("timid", false) else 1.0)        # A2: each force has its own nerve
+	e.set_meta("ai", {"mode": d.get("state", "idle"), "morale": morale,
 		"react": 0.0, "patrol": d.get("patrol", []), "pi": 0, "last_seen": null, "lost": 0.0, "home": e.global_position})
 	if d.get("state", "idle") == "idle":
 		e.crouch = 0.0
@@ -71,7 +75,7 @@ func tick(delta: float) -> void:
 			if e.global_position.distance_to(n["pos"]) < heard_r and ai["mode"] in ["idle", "patrol"]:
 				ai["mode"] = "alert"
 				ai["last_seen"] = n["pos"]
-				e.bark_custom(_line("bureau_alert" if e.kind == "bureau" else "alert"))
+				e.bark_custom(_line("bureau_alert" if e.kind == "bureau" else ("police_alert" if str(e.get_meta("def").get("force", "")) == "police" else "alert")))
 		# see
 		var seen = _spot(e, ai)
 		if seen != null:
@@ -97,7 +101,7 @@ func tick(delta: float) -> void:
 				e.look_at_point = (ai["last_seen"] as Vector3) + Vector3(0, 1.2, 0) if ai["last_seen"] != null else null
 				if e.kind == "bureau" and float(ai["lost"]) > 3.0 and quiet() > 4.0 and not e.moving() and ai["last_seen"] != null and not _has_cover():
 					e.go(_route(e, ai["last_seen"]), e.WALK)        # hunt
-		if _has_cover() and ai["mode"] in ["combat", "alert"] and not e.has_meta("pulling"):
+		if _has_cover() and ai["mode"] in ["combat", "alert"] and not e.has_meta("pulling") and not e.has_meta("dodge"):
 			_cover_fight(e, ai, delta, seen)          # (A1: a man running to pull a charge isn't looking for cover)
 		match ai["mode"]:
 			"patrol":
@@ -177,10 +181,11 @@ func ally_down(at: Vector3) -> void:
 
 
 func _nerve(e, ai: Dictionary) -> void:
-	if e.kind == "bureau" or float(ai["morale"]) > 0.25 or ai["mode"] == "flee":
-		return
 	var d: Dictionary = e.get_meta("def")
-	if d.get("timid", false) or rng.randf() < 0.55:
+	var break_at := float(d.get("break_at", 0.25))
+	if e.kind == "bureau" or break_at < 0.0 or float(ai["morale"]) > break_at or ai["mode"] == "flee":
+		return
+	if d.get("timid", false) or rng.randf() < float(d.get("surrender", 0.55)):
 		e.surrender()
 		e.bark_custom(_line("surrender"))
 	else:
@@ -286,8 +291,12 @@ func _cover_fight(e, ai: Dictionary, delta: float, seen) -> void:
 			return
 	# into a gap in your line (V6.0): nobody watches it, so it isn't moving into live fire. One at a time,
 	# only someone nobody is shooting at right now, and never the timid.
-	if line != null and advancing == null and not e.get_meta("def").get("timid", false) and e.reloading <= 0.0 and e.suppress < 0.4 \
-			and not _under_fire(e) and _t - float(ai.get("flank_t", -100.0)) > 6.0:
+	var dd: Dictionary = e.get_meta("def")
+	var drilled: bool = not ai.get("leaderless", false) and bool(dd.get("can_flank", true))       # A2: the squad decides
+	var ordered: bool = ai.get("go_flank", false)
+	if line != null and drilled and (advancing == null or ordered) and not dd.get("timid", false) and e.reloading <= 0.0 and e.suppress < 0.4 \
+			and (not _under_fire(e) or ordered or dd.get("aggressive", false)) and (_t - float(ai.get("flank_t", -100.0)) > 6.0 or ordered):
+		ai["go_flank"] = false
 		var gp = line.gap_point(e.global_position)
 		if gp != null:
 			ai["flank_t"] = _t
@@ -300,7 +309,8 @@ func _cover_fight(e, ai: Dictionary, delta: float, seen) -> void:
 				e.bark_custom(["Around the side!", "Flank them!", "Go wide, go wide!"][rng.randi() % 3])
 				return
 	# move up: only when it's gone quiet, one man at a time, and never the timid
-	if quiet() > QUIET_TO_ADVANCE and advancing == null and not e.get_meta("def").get("timid", false) and e.reloading <= 0.0:
+	if drilled and (quiet() > QUIET_TO_ADVANCE or (ai.get("go_up", false) and quiet() > 4.0)) and advancing == null and not dd.get("timid", false) and e.reloading <= 0.0:
+		ai["go_up"] = false
 		var fwd: Dictionary = cv.best(e, threat, 9.0, threat)
 		if not fwd.is_empty():
 			cv.claim(fwd, e)
@@ -319,6 +329,8 @@ func _cover_fight(e, ai: Dictionary, delta: float, seen) -> void:
 			t = rng.randf_range(1.5, 3.2) * (1.0 - e.suppress * 0.5)
 	else:
 		e.crouch = 0.55
+		if e.suppress_at != null and e.reloading <= 0.0 and e.suppress < 0.9:
+			t = maxf(t, 0.4)          # putting rounds on a spot: stays up while the belt runs
 		if e.reloading > 0.0 or t <= 0.0 or (e.suppress > 0.85 and e.target == null):
 			e.ducked = true
 			e.target = null

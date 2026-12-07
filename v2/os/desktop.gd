@@ -25,6 +25,7 @@ const APPS := {
 	"drop": preload("res://v2/os/apps/drop.gd"),
 	"targets": preload("res://v2/os/apps/targets.gd"),
 	"contacts": preload("res://v2/os/apps/contacts.gd"),
+	"dossier": preload("res://v2/os/apps/dossier.gd"),
 	"shop": preload("res://v2/os/apps/shop.gd"),
 	"lantern": preload("res://v2/os/apps/shop.gd"),
 }
@@ -231,7 +232,7 @@ func launch(id: String, a := "") -> Control:
 		alert("HEARTH", "No application is registered for '%s'." % id, "warn")
 		return null
 	# Single-instance apps just come to the front.
-	if id in ["mail", "software", "monitor", "settings", "jobs", "drop", "shop", "lantern", "targets", "contacts"]:
+	if id in ["mail", "software", "monitor", "settings", "jobs", "drop", "shop", "lantern", "targets", "contacts", "dossier"]:
 		for w in windows():
 			if w.app_id == id:
 				focus_window(w)

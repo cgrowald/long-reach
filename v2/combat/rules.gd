@@ -28,7 +28,7 @@ static func stats(gear: Dictionary, trait_id := "") -> Dictionary:
 		"pen": float(r.get("pen", 1.0)), "armor_dmg": float(r.get("armor", 1.0)),
 		"burst": int(w.get("burst", 3)), "rate": float(w.get("rate", 0.12)), "recoil": float(w.get("recoil", 0.2)),
 		"mag": int(w.get("mag", 30)), "reload": float(w.get("reload", 2.5)), "ads": float(w.get("ads", 0.45)),
-		"jam": float(w.get("jam", 0.01)), "spot": false, "falloff": float(w.get("falloff", 0.0)),
+		"jam": float(w.get("jam", 0.01)), "spot": false, "falloff": float(w.get("falloff", 0.0)), "suppress_r": float(w.get("suppress_r", 0.0)),
 		"plate": int(gear.get("plate", 0)), "mags": int(gear.get("mags", 3)), "meds": int(gear.get("meds", 1)),
 		"flash": int(gear.get("flash", 0)), "charges": int(gear.get("charges", 0)),
 	}

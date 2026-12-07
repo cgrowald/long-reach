@@ -24,6 +24,9 @@ const CivAI := preload("res://v2/combat/civ_ai.gd")
 const BuildingGen := preload("res://v2/sim/building_gen.gd")
 const Targets := preload("res://v2/sim/targets.gd")
 const Line := preload("res://v2/combat/line.gd")
+const EnemySquads := preload("res://v2/combat/enemy_squads.gd")
+const Grenades := preload("res://v2/combat/grenades.gd")
+const Army := preload("res://v2/sim/army.gd")
 const Sabotage := preload("res://v2/combat/sabotage.gd")
 const DEPLOY_R := 7.0
 
@@ -94,6 +97,8 @@ var show_board := false           # M: the paper ops board over the overview (or
 var _pan_drag := false
 var _pan_last := Vector2.ZERO
 var line                          # the line (v2/combat/line.gd): sectors, pairs, nerve, hold fire
+var squads = null                 # A2: their squads (v2/combat/enemy_squads.gd): the NCO's orders
+var nades = null                  # A2: grenades in the air and on the ground (v2/combat/grenades.gd)
 var sab = null                    # A1: a sabotage op (v2/combat/sabotage.gd): charges, the fuse, their waves
 var mark_mode := false            # the next click on the overview puts the mark down
 var _deploy_btns: Array = []      # [Rect2, id]
@@ -129,7 +134,11 @@ func _ready() -> void:
 	_environment()
 	level = Level.new()
 	world.add_child(level)
+	data = data.duplicate(true)          # never edit the cached level (Content.get_file): A2 marks up its guards
 	level.build(data)
+	if game and game.has_meta("fight_squad"):
+		_swap_squad(str(game.get_meta("fight_squad")))      # title screen / bots: their guards swapped for a real squad
+	Army.watch(data)                 # A2: the old guards are "the watch", the first one their senior
 	_spawn()
 	en = EnemyAI.new()
 	en.setup(enemies, squad, level)
@@ -150,6 +159,12 @@ func _ready() -> void:
 	line.setup(squad, enemies, level, _toward(), set_up)
 	en.line = line
 	line.said.connect(_event)
+	nades = Grenades.new()
+	nades.setup(self)
+	nades.said.connect(_event)
+	squads = EnemySquads.new()
+	squads.setup(self, nades)
+	squads.said.connect(_event)
 	if str(data.get("objective", {}).get("kind", "")) == "sabotage":
 		sab = Sabotage.new()
 		sab.setup(self)
@@ -219,6 +234,22 @@ func _environment() -> void:
 		world.add_child(sun)
 
 
+## The level's guards (not the deputy) replaced by a squad of the army at the same spots (A2's test fight).
+func _swap_squad(sid: String) -> void:
+	var keep: Array = []
+	var spots: Array = []
+	for e in data["enemies"]:
+		if e.get("vip", false):
+			keep.append(e)
+		else:
+			spots.append([float(e["pos"][0]), float(e["pos"][1]), float(e.get("yaw", 0.0))])
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 77
+	var c := Vector2(float(spots[0][0]), float(spots[0][1])) if not spots.is_empty() else Vector2.ZERO
+	var men: Array = Army.make_squad(sid, rng, 77, "test", spots, c)
+	data["enemies"] = keep + men
+
+
 func _spawn() -> void:
 	var sp: Array = data["start"]["pos"]
 	var i := 0
@@ -274,6 +305,8 @@ func spawn_enemy(d: Dictionary) -> Node3D:
 	_wire(a)
 	enemies.append(a)
 	en.add(a)
+	if squads:
+		squads.add(a)
 	a.set_process(not paused)
 	return a
 
@@ -425,6 +458,8 @@ func _process(delta: float) -> void:
 				civ.noise(n["pos"], float(n["r"]))
 			civ.tick(delta)
 		en.tick(delta)
+		squads.tick(delta)
+		nades.tick(delta)
 		line.tick(delta)
 		sq.tick(delta)
 		if sab:
@@ -510,7 +545,9 @@ func _on_said(who, text: String) -> void:
 		col = NAME_COL[i % NAME_COL.size()]
 		nm = _first(who).to_upper()
 	else:
-		nm = "BUREAU" if who.kind == "bureau" else "GUARD"
+		nm = "BUREAU" if who.kind == "bureau" else str({"police": "POLICE", "army": "SOLDIER", "conscript": "CONSCRIPT"}.get(str(who.get_meta("def", {}).get("force", "")), "GUARD"))
+		if who.has_meta("nco"):
+			nm = "NCO" if nm in ["SOLDIER", "CONSCRIPT"] else nm + " LEAD"
 	barks.append({"name": nm, "text": text, "t": 0.0, "col": col})
 	if barks.size() > 6:
 		barks.pop_front()
@@ -1244,7 +1281,12 @@ func _draw_report() -> void:
 	for e in enemies:
 		tally[e.state] = int(tally.get(e.state, 0)) + 1
 	Pal.text(hud, Vector2(r.position.x + 10, y), "THEM: %d dead, %d down, %d zip-tied, %d gave up, %d ran, %d still standing" % [tally["dead"], tally["down"], tally["cuffed"], tally["surrendered"], tally["fled"], tally["ok"]], 8, UI_TEXT)
-	y += 16
+	y += 12
+	if squads:
+		for l in squads.summary().slice(0, 4):          # A2: who they were and who led them
+			Pal.text(hud, Vector2(r.position.x + 18, y), str(l), 8, UI_DIM, HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 30)
+			y += 10
+	y += 4
 	if not civilians.is_empty():
 		var hurt: int = civ.hurt.size()
 		var fled: int = civilians.filter(func(c) -> bool: return c.state == "fled").size()
@@ -1376,6 +1418,7 @@ func _target_results() -> Array:
 	var res := {"outcome": outcome, "burned": burned, "civ_hurt": hurt}
 	if sab:
 		res.merge(sab.result())          # A1: what went off decides what the town gets
+	res["officers"] = squads.results()    # A2: the men who led them: written down if they lived
 	notes.append_array(Targets.after_hit(st, target, res))
 	return notes
 
@@ -1474,6 +1517,8 @@ func _draw_overview() -> void:
 			_draw_line_extras(oi)
 		if sab:
 			sab.draw(hud, overview, oi)
+		if squads:
+			squads.draw(hud, overview, oi)
 		overview.draw_squad(hud, oi, NAME_COL, _main_actor())
 	var title := "OVERVIEW" if overview == null or overview.mode == "overview" else "HQ DRONE"
 	Pal.text(hud, mr.position + Vector2(5, 2), title, 9, UI_AMBER)

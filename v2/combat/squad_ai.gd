@@ -752,7 +752,14 @@ func _tick_flow(delta: float) -> void:
 				all_in = false
 		if f.moving() and level.room_at(f.global_position) != task["into"]:
 			all_in = false
-	if all_in and float(task["t"]) > 1.0:
+	if (all_in and float(task["t"]) > 1.0) or float(task["t"]) > 45.0:
+		if not all_in:
+			# someone couldn't make the entry line (they were away cuffing, the way in is round the outside):
+			# the clear takes over and walks them in by the real route
+			for f in alive_fighters():
+				f.remove_meta("flow_at")
+				if f.moving() and level.room_at(f.global_position) != task["into"]:
+					f.go(_route(f, level.door_world(task["door"]) + level.door_normal(task["door"], task["into"]) * 1.2), WALK)
 		task = {"type": "clear", "into": task["into"], "door": task["door"], "t": 0.0}
 
 
@@ -1456,6 +1463,8 @@ func _cover_tick(delta: float) -> void:
 			f.ducked = true            # broken (the line): down behind it and not coming up
 			f.crouch = 1.0
 			continue
+		if f.has_meta("dodge"):
+			continue                      # (A2: getting clear of a grenade, v2/combat/grenades.gd)
 		if f.busy > 0.0 or f.stunned > 0.0 or f.has_meta("sapper"):
 			f.ducked = false              # (A1: the sapper's job is the charge, v2/combat/sabotage.gd)
 			continue

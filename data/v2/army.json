@@ -1,0 +1,73 @@
+{
+	"_note": "A2 their army (docs/depth/A2.md): forces, roles, squads, who shows up where, the named officers. Read by v2/sim/army.gd; fought by v2/combat/enemy_squads.gd and v2/combat/grenades.gd. Claude's numbers, for the user to tweak. Names and barks are PLACEHOLDER-grade.",
+	"forces": {
+		"watch": {"name": "the watch", "kind": "guard", "orders": ["fall_back"], "morale": 0.8, "break_at": 0.25, "surrender": 0.55, "slow": 0.0, "acc": [0.6, 0.8],
+			"camo": ["black", "navy"], "head": ["cap"], "plate": 0.2, "successor": false, "flank": true,
+			"ranks": ["senior", "chief"], "titles": ["guard", "watchman"]},
+		"conscript": {"name": "conscripts", "kind": "guard", "orders": ["fall_back", "suppress", "move_up"], "morale": 0.55, "break_at": 0.3, "surrender": 0.7, "slow": 0.35, "acc": [0.5, 0.65],
+			"camo": ["regime_low"], "head": ["helmet"], "plate": 0.0, "successor": false, "flank": false,
+			"ranks": ["corporal", "sergeant", "lieutenant"], "titles": ["private", "recruit"]},
+		"police": {"name": "police", "kind": "guard", "orders": ["fall_back", "suppress", "move_up"], "morale": 0.75, "break_at": 0.25, "surrender": 0.6, "slow": 0.1, "acc": [0.55, 0.7],
+			"camo": ["navy"], "head": ["cap"], "plate": 0.15, "successor": false, "flank": true,
+			"ranks": ["sergeant", "inspector", "chief inspector"], "titles": ["constable"]},
+		"army": {"name": "the army", "kind": "guard", "orders": ["fall_back", "grenade", "suppress", "flank", "move_up"], "morale": 0.9, "break_at": 0.2, "surrender": 0.35, "slow": 0.0, "acc": [0.6, 0.75],
+			"camo": ["regime_low"], "head": ["helmet"], "plate": 0.65, "successor": true, "flank": true,
+			"ranks": ["corporal", "sergeant", "lieutenant"], "titles": ["private", "lance corporal"]},
+		"bureau": {"name": "the Bureau", "kind": "bureau", "orders": ["grenade", "suppress", "flank", "move_up"], "morale": 1.0, "break_at": -1.0, "surrender": 0.0, "slow": 0.0, "acc": [0.75, 0.9],
+			"camo": ["black"], "head": ["none"], "plate": 1.0, "successor": true, "flank": true, "aggressive": true,
+			"ranks": ["officer", "senior officer", "controller"], "titles": ["agent"]}
+	},
+	"roles": {
+		"nco": {"name": "NCO", "acc_add": 0.03, "morale_add": 0.1},
+		"mg": {"name": "machine gunner", "weapon": "lmg", "suppress_r": 3.0},
+		"grenadier": {"name": "grenadier", "grenades": 2},
+		"marksman": {"name": "marksman", "weapon": "marksman", "acc_add": 0.1},
+		"breacher": {"name": "breacher", "weapon": "pump_shotgun"},
+		"rifleman": {"name": "rifleman"}
+	},
+	"weapons": {
+		"watch": {"pistol": 3, "smg": 1, "pump_shotgun": 1},
+		"conscript": {"bolt_rifle": 4, "smg": 1},
+		"police": {"pistol": 3, "pump_shotgun": 1},
+		"army": {"carbine": 3, "bolt_rifle": 1},
+		"bureau": {"carbine": 1, "smg": 1}
+	},
+	"squads": {
+		"police_patrol": {"short": "police", "force": "police", "name": "a police patrol", "roles": ["nco", "breacher", "rifleman"], "extra": [0, 1]},
+		"conscript_section": {"short": "conscripts", "force": "conscript", "name": "a conscript section", "roles": ["nco", "rifleman", "rifleman", "rifleman"], "extra": [1, 3]},
+		"army_section": {"short": "army", "force": "army", "name": "an army section", "roles": ["nco", "mg", "grenadier", "rifleman"], "extra": [0, 1], "marksman": 0.2},
+		"army_fireteam": {"short": "army", "force": "army", "name": "an army fire team", "roles": ["nco", "mg", "grenadier", "rifleman"], "extra": [0, 0]},
+		"bureau_team": {"short": "Bureau", "force": "bureau", "name": "a Bureau team", "roles": ["nco", "grenadier", "rifleman"], "extra": [0, 1]},
+		"watch": {"short": "watch", "force": "watch", "name": "the watch", "roles": ["nco"], "extra": [0, 0]}
+	},
+	"deploy": [
+		{"rows": [0, 0], "mix": {"police_patrol": 3}, "heat": {"30": {"conscript_section": 2}}},
+		{"rows": [1, 2], "mix": {"police_patrol": 2, "conscript_section": 2}, "heat": {"45": {"army_section": 2}}},
+		{"rows": [3, 3], "mix": {"army_section": 3, "conscript_section": 1}, "heat": {"60": {"bureau_team": 2}}},
+		{"rows": [-1, -1], "citadel": true, "mix": {"army_section": 2, "bureau_team": 2}}
+	],
+	"station": {"min_tier": 2, "min_heat": 25, "chance": 0.55, "chance_per_tier": 0.15},
+	"order_every": 4.0,
+	"leaderless_t": 12.0,
+	"nco_down_morale": 0.35,
+	"sit_still": 10.0,
+	"grenade": {"range": 20.0, "flight": 1.0, "cook": 1.6, "radius": 3.5, "dmg": 95.0, "cooldown": 6.0},
+	"officers": {"return_chance": 0.4, "acc_up": 0.05, "morale_up": 0.1, "lieutenant_after": 3, "kill_followers": 3, "kill_mood": 1},
+	"barks": {
+		"suppress": ["Suppress! Keep their heads down!", "Gun, put it on them!", "Pin them!"],
+		"grenade": ["Grenade! Frag out!", "Throwing!", "Frag, behind the {cover}!"],
+		"flank_l": ["Two of you, go left!", "Left side, flank them!"],
+		"flank_r": ["Two of you, go right!", "Right side, round them!"],
+		"move_up": ["Move up! Pairs!", "Bound, go, go!"],
+		"fall_back": ["Fall back! Back to the next cover!", "Pull back, pull back!"],
+		"nco_down": ["The sergeant's down!", "They got the boss!", "Who's in charge?!"],
+		"step_up": ["On me! I've got the section!", "I'm in charge now, hold the line!"],
+		"police_warn": ["Armed police! Drop it!", "Police! On the ground!"],
+		"return": ["It's {name} again. The one from {where}.", "{name}. He was at {where}. He remembers us."],
+		"ours_grenade": ["GRENADE!", "Grenade, move!", "Frag! Get clear!"]
+	},
+	"ledger": {
+		"officer_dead": "PLACEHOLDER: {name} is dead. The one who led them at {where}. Word gets around.",
+		"officer_lived": "PLACEHOLDER: {name} got away from {where}. He'll remember."
+	}
+}

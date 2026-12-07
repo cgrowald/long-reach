@@ -116,6 +116,8 @@ func setup(p_loadout: Dictionary) -> void:
 	armed = wm != ""
 	if armed:
 		_hang(rifle, wm, camo)
+		if loadout.get("lmg", false):
+			_lmg_bits()
 	_marks(loadout.get("marks", {}))
 	light = SpotLight3D.new()
 	light.position = Vector3(0.042, -0.01, -0.75)
@@ -128,6 +130,22 @@ func setup(p_loadout: Dictionary) -> void:
 	light.light_volumetric_fog_energy = 2.2
 	rifle.add_child(light)
 	_pose(0.0)
+
+
+## A2: the section machine gun is the rifle with a belt box under it, a longer barrel and a folded bipod.
+func _lmg_bits() -> void:
+	var dark := StandardMaterial3D.new()
+	dark.albedo_color = Color(0.12, 0.13, 0.11)
+	dark.roughness = 0.8
+	for b in [[Vector3(0.09, 0.13, 0.14), Vector3(0, -0.1, -0.32)], [Vector3(0.028, 0.028, 0.42), Vector3(0, 0.0, -1.05)],
+			[Vector3(0.016, 0.016, 0.3), Vector3(0.03, -0.035, -0.95)], [Vector3(0.016, 0.016, 0.3), Vector3(-0.03, -0.035, -0.95)]]:
+		var mi := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = b[0]
+		mi.mesh = bm
+		mi.material_override = dark
+		mi.position = b[1]
+		rifle.add_child(mi)
 
 
 ## Swap the gun in their hands (a looted guard weapon mid-fight). The weapon light stays on the joint.

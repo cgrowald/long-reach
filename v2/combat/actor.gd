@@ -74,6 +74,8 @@ var sector_half := 0.0           # 0 = no sector given: they look wherever
 var nerve := 1.0                 # 0-1: shaky under 0.5, broken under 0.2
 var cowering := false            # broken: down behind cover, not shooting, until the nerve comes back
 var hold_fire := false           # aim, but don't shoot until the trigger
+var suppress_at = null            # A2: a point to put rounds on with nobody in sight (their MG pinning you)
+var suppress_t := 0.0             # how long more to keep it up
 var rng := RandomNumberGenerator.new()
 var _say_cd := 0.0
 
@@ -137,6 +139,7 @@ func say(text: String, force := false) -> void:
 
 
 func go(points: Array, p_speed := WALK) -> void:
+	_fire_wait = 0.0
 	_rerouted = false
 	path = points.duplicate()
 	speed = p_speed
@@ -192,11 +195,13 @@ func tick(delta: float) -> void:
 		else:
 			var before := global_position
 			var next := global_position + d.normalized() * step
-			if _crosses_fire(next) and not _crosses_fire(global_position) and _fire_wait < 2.5:
+			var crossing := _crosses_fire(next)
+			if crossing and not _crosses_fire(global_position) and _fire_wait < 2.5:
 				_fire_wait += delta
 				move_speed = 0.0              # don't walk in front of a teammate's muzzle: wait for the gap
 				return                        # (not forever: after 2.5 s go; the shooter holds for a friend in line)
-			_fire_wait = 0.0
+			if not crossing:
+				_fire_wait = 0.0              # (once they've waited, they go all the way across)
 			_step_to(next)
 			var moved := global_position - before
 			v = moved / delta
@@ -284,6 +289,17 @@ func _weapon(delta: float) -> void:
 		if reloading <= 0.0:
 			mag_rounds = int(st["mag"])
 		return
+	if suppress_t > 0.0:
+		suppress_t -= delta
+		if suppress_t <= 0.0:
+			suppress_at = null
+			aim_time = 0.0
+	if target != null and is_instance_valid(target) and target.alive() and suppress_at != null:
+		suppress_at = null           # someone to shoot at for real: aim at him from scratch
+		aim_time = 0.0
+	if (target == null or not is_instance_valid(target) or not target.alive()) and suppress_at != null and weapons_free and stunned <= 0.0 and busy <= 0.0 and not ducked and not cowering:
+		_suppressive(delta)
+		return
 	if target == null or not is_instance_valid(target) or not target.alive() or not weapons_free or stunned > 0.0 or busy > 0.0 or ducked or cowering:
 		aim_time = 0.0
 		burst_left = 0
@@ -365,6 +381,48 @@ func _friend_in_line() -> bool:
 	return false
 
 
+## Rounds on a spot with nobody in sight (A2): no hit rolls, only the snap of rounds going past. Everyone of the
+## other side near the spot gets their head pushed down.
+func _suppressive(delta: float) -> void:
+	var at: Vector3 = suppress_at
+	look_at_point = at + Vector3(0, 0.9, 0)
+	aim_time += delta
+	if aim_time < float(st["ads"]) + 0.3:
+		return
+	if mag_rounds <= 0:
+		start_reload()
+		return
+	if burst_left <= 0 and shot_t <= 0.0:
+		burst_left = int(st["burst"])
+		shot_i = 0
+	if burst_left <= 0 or shot_t > 0.0:
+		return
+	burst_left -= 1
+	shot_i += 1
+	shot_t = float(st["rate"]) if burst_left > 0 else rng.randf_range(0.5, 1.0)
+	mag_rounds -= 1
+	shots += 1
+	last_shot_t = Time.get_ticks_msec() / 1000.0
+	fire(1)
+	Audio.play_at(self, "rifle", eye(), -2.0)
+	var end := at + Vector3(rng.randf_range(-1.2, 1.2), rng.randf_range(0.3, 1.4), rng.randf_range(-1.2, 1.2))
+	var muzzle: Vector3 = rifle.to_global(Vector3(0, 0, -0.95))
+	_tracer(muzzle, end)
+	_miss(muzzle, end, 0.5)
+	_area_suppress(at, 2.2, 0.05)
+
+
+## Rounds landing near: everyone of the other side within r of the spot keeps their head down.
+func _area_suppress(at: Vector3, r: float, amount: float) -> void:
+	if get_parent() == null:
+		return
+	for n in get_parent().get_children():
+		if n == self or not n.has_method("can_fight") or n.team == team or n.team == "civ" or n.state != "ok":
+			continue
+		if n.global_position.distance_to(at) < r:
+			n.suppress = minf(1.0, n.suppress + amount)
+
+
 func start_reload() -> void:
 	if reloading > 0.0 or mags <= 0:
 		return
@@ -400,6 +458,8 @@ func _shoot() -> void:
 		cover = maxf(cover, level.cover.between(eye(), t.chest_pos(), low))
 	var p := Rules.hit_chance(st, dist, moving(), t.moving(), cover, shot_i) * (1.0 - suppress * 0.45) * (0.75 + 0.25 * clampf(nerve / 0.5, 0.0, 1.0))
 	t.suppress = minf(1.0, t.suppress + (0.12 if t.team == "us" else 0.2))
+	if float(st.get("suppress_r", 0.0)) > 0.0:
+		_area_suppress(t.global_position, float(st["suppress_r"]), 0.04)        # a machine gun pins the ones next to him too
 	var hit := rng.randf() < p
 	var end: Vector3 = t.chest_pos() + (Vector3.ZERO if hit else Vector3(rng.randf_range(-0.7, 0.7), rng.randf_range(-0.5, 0.6), rng.randf_range(-0.7, 0.7)))
 	var muzzle: Vector3 = rifle.to_global(Vector3(0, 0, -0.95))
@@ -415,6 +475,7 @@ func _shoot() -> void:
 func take_hit(from) -> void:
 	if state == "dead":
 		return
+	set_meta("hit_by", from)
 	var res := Rules.resolve_hit(rng, from.st, {"plate": st["plate"], "plate_dur": plate_dur, "low": crouch > 0.5})
 	plate_dur = float(res["plate_dur"])
 	var part: String = res["part"]

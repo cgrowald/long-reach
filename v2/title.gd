@@ -19,6 +19,8 @@ var _t := 0.0
 
 func _ready() -> void:
 	game = get_node("/root/Game")
+	if game.has_meta("fight_squad"):
+		game.remove_meta("fight_squad")          # only the one test button sets it
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	view = PixelView.new()
 	add_child(view)
@@ -79,6 +81,10 @@ func _build() -> void:
 		game.set_meta("fight_level", "site:%s:%d" % [["mast", "transformer"][randi() % 2], randi() % 100000])
 		if game.has_meta("fight_plan"):
 			game.remove_meta("fight_plan")
+		game.goto("res://v2/combat/plan_screen.tscn"), game))
+	v.add_child(Kit.button("Combat: Kessel Road vs an army section", func() -> void:
+		game.set_meta("fight_level", "combat/kessel_road")
+		game.set_meta("fight_squad", "army_section")
 		game.goto("res://v2/combat/plan_screen.tscn"), game))
 	v.add_child(Kit.button("Combat: roadblock (cover test)", func() -> void:
 		game.set_meta("fight_level", "combat/roadblock_test")

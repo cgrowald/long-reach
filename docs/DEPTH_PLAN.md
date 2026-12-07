@@ -29,7 +29,7 @@ Placeholder text is fine (mark it PLACEHOLDER); placeholder systems are not.
 | ID | needs | status | node |
 |---|---|---|---|
 | A1 | - | done | **Sabotage** (V6.1): outdoor generator for a radio mast compound and a transformer yard (fence, gate, hut, floodlights); the charge (E2's first recipe, or a stopgap supply) carried in a rig; plant takes seconds and a fighter; a fuse clock; their reaction squad arrives in waves from the road: hold the line, then leave. Town effects: mast down = no reinforcement waves and no regime broadcasts for N nights; transformer down = district dark (cameras off, patrols fewer, night trips easier). On the Targets app and the map. |
-| A2 | - | todo | **Their army**: an enemy roster with real differences: conscripts (many, bad), police (pistols, shotguns, cars), Bureau (good, never give up, flank), army squads (rifles, an LMG that suppresses, a grenadier, an NCO whose death breaks them). Squad-level enemy behaviour: an NCO gives orders, they bound, they throw grenades at cover you sit in too long. Who shows up depends on heat and district. |
+| A2 | - | done | **Their army**: an enemy roster with real differences: conscripts (many, bad), police (pistols, shotguns, cars), Bureau (good, never give up, flank), army squads (rifles, an LMG that suppresses, a grenadier, an NCO whose death breaks them). Squad-level enemy behaviour: an NCO gives orders, they bound, they throw grenades at cover you sit in too long. Who shows up depends on heat and district. |
 | A3 | A2 | todo | **Grenades, smoke and heavier guns**: frag (cover isn't safe forever), smoke (blocks sight both ways: cross open ground), LMG suppression on our side, a shotgun breach. Shouts/orders to use them. Thrown arcs you can see. |
 | A4 | A1 | todo | **Propaganda** (V6.2): camera carrier, "good shots" scored live (the flag down, the officer, the crowd), a mural/banner op where the painter works on a clock while you hold the street; Nod followers and district mood from the footage; the regime answers on the news (D1). |
 | A5 | A2 | todo | **Rescue** (V6.3): police post cells; the people taken in reprisals and your captured fighters are there BY NAME; hurt, slow, need leading out; they become recruits (B4) or come back to your crew. |
@@ -91,3 +91,8 @@ Placeholder text is fine (mark it PLACEHOLDER); placeholder systems are not.
   sapper/fuse/radio/waves/pulling/blast in the fight (v2/combat/sabotage.gd), the mast silence and dark districts on
   the town (v2/sim/sabotage.gd), Hollin Mast + a substation per front district on the Targets app, plan sheet sketch,
   title button. Bots: bot_sabotage (x2), bot_sabotage_town. Design: docs/depth/A1.md.
+- 2026-12-07 **A2 Their army**: forces + squads + roles in data/v2/army.json and v2/sim/army.gd (who shows up by district
+  and heat, a squad billeted in hard targets, named officers who return a rank up), the NCO's orders, leaderless squads
+  and the machine gun's blind fire (v2/combat/enemy_squads.gd, actor suppress_at), frag grenades with visible arcs and
+  dodging (v2/combat/grenades.gd), sabotage waves as squads, the DOSSIER app, "THEIR SIDE" in the report, town
+  counterattacks name the force. Title: "Kessel Road vs an army section". Bots: bot_army, bot_army_fight. Design: docs/depth/A2.md.

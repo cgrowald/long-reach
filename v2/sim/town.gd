@@ -504,18 +504,31 @@ static func night(state: RefCounted) -> Array:
 		var atk := attack_for(state, did, rng)
 		if atk > 0.0:
 			var r := battle(state, did, atk, rng)
+			var who := _attackers(state, did)          # A2: who they sent, by where it is and how hot you are
 			ds["garrison"] = garrison(state, did) - int(r["lost"])
 			if r["held"]:
 				ds["bar"] = mini(100, int(ds["bar"]) + 5)
-				lines.append("They came for %s in the night (about %d). The garrison held, %d lost." % [nm, int(atk), int(r["lost"])])
+				lines.append("They came for %s in the night (about %d, %s). The garrison held, %d lost." % [nm, int(atk), who, int(r["lost"])])
 			else:
-				lines.append("They took %s back in the night (about %d of them). %d of ours lost, the rest scattered home." % [nm, int(atk), int(r["lost"])])
+				lines.append("They took %s back in the night (about %d of them, %s). %d of ours lost, the rest scattered home." % [nm, int(atk), who, int(r["lost"])])
 				_lose(state, did)
 				continue
 		if int(ds["bar"]) <= 0:
 			lines.append("%s slipped away: nobody was there to hold it." % nm)
 			_lose(state, did)
 	return lines
+
+
+## The two forces most likely in a counterattack on a district (A2, v2/sim/army.gd), in words.
+static func _attackers(state: RefCounted, did: String) -> String:
+	var Army = load("res://v2/sim/army.gd")
+	var mix: Dictionary = Army.mix_for(state, did)
+	var keys: Array = mix.keys()
+	keys.sort_custom(func(a, b) -> bool: return int(mix[a]) > int(mix[b]))
+	var words: Array = []
+	for k in keys.slice(0, 2):
+		words.append(str(Army.squad_def(str(k)).get("short", k)))
+	return " and ".join(PackedStringArray(words)) if not words.is_empty() else "their men"
 
 
 ## A district is theirs again: half the survivors come back to the pool, the guns are gone, its key reopens.

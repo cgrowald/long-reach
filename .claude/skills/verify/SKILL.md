@@ -25,6 +25,9 @@ What it runs, in order:
    - `bot_sabotage.gd site:mast:5 night gate` and `site:transformer:9 shift back`: A1 sabotage sites; `site:mast:5 night gate light1`: the WITHDRAW card lights one leg (partial blast);
      PASS = enough charges went off and the team got out.
    - `bot_sabotage_town.gd`: A1's effects on the town (mast down, dark district, repair); rules only.
+   - `bot_army.gd`: A2 their army rules (forces by district/heat, squads, stationed squads, officers who return); rules only.
+   - `bot_army_fight.gd`: A2 Kessel Road against an army fire team (NCO, MG, grenadier, rifleman); PASS = suppress order, a grenade, the MG
+     firing, their NCO down, the fight ends.
 
 **PASS means:** smoke 0 errors, every script compiles, every bot prints PASS. Exit code 0.
 

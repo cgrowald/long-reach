@@ -15,6 +15,7 @@ signal said(text: String)
 
 const Content := preload("res://v2/sim/content.gd")
 const People := preload("res://v2/sim/people_gen.gd")
+const Army := preload("res://v2/sim/army.gd")
 const Audio := preload("res://v2/combat/combat_audio.gd")
 const BLAST_DMG := 130.0
 
@@ -296,19 +297,20 @@ func _spawn_wave(w: Dictionary) -> void:
 	var from := Vector3(float(roads[side][0]), 0, float(roads[side][1]))
 	var drop := Vector3(float(drops[side][0]), 0, float(drops[side][1]))
 	_car(from, drop, R.get("car", [0.2, 0.2, 0.2]))
-	var nr: Array = w["n"]
-	var n := rng.randi_range(int(nr[0]), int(nr[1]))
-	var titles: Array = R.get("title", ["soldier"])
-	var ar: Array = R.get("acc", [0.6, 0.75])
-	for k in n:
-		var person := People.make(hash("%s:wave:%d:%d" % [str(fight.data.get("name", "")), _spawned, k]), "guard")
-		var p := drop + Vector3((float(k) - 0.5 * (n - 1)) * 0.9, 0, 1.6 + (k % 2) * 0.6)
-		var wpn := _weighted(R.get("weapons", {"pistol": 1}))
-		var def := {"id": "w%d" % _spawned, "name": "%s %s" % [str(titles[rng.randi() % titles.size()]).capitalize(), person["last"]], "kind": str(R.get("kind", "guard")),
-			"pos": [p.x, p.z], "yaw": PI * 0.5 if side == 0 else -PI * 0.5, "state": "alert",
-			"camo": _one(R.get("camo", ["regime_low"])), "head": _one(R.get("head", ["helmet"])),
-			"acc_mult": snappedf(rng.randf_range(float(ar[0]), float(ar[1])), 0.01),
-			"gear": {"weapon": wpn, "round": "fmj", "attach": [], "plate": 1 if rng.randf() < float(R.get("plate", 0.0)) else 0, "mags": 4, "meds": 0}, "wave": true}
+	# A2: a real squad out of each car (police patrol, an army section with its MG and grenadier, a Bureau team)
+	var sid := str({"police": "police_patrol", "army": "army_section", "bureau": "bureau_team"}.get(str(w["who"]), "police_patrol"))
+	var ctx := {}
+	if fight.game and fight.game.state != null and not fight.target.is_empty():
+		ctx = {"state": fight.game.state, "district": str(fight.target.get("district", "")), "where": str(fight.target.get("name", ""))}
+	var spots: Array = []
+	for k in 6:
+		var p := drop + Vector3((float(k) - 2.5) * 0.9, 0, 1.6 + (k % 2) * 0.6)
+		spots.append([p.x, p.z, PI * 0.5 if side == 0 else -PI * 0.5])
+	var men: Array = Army.make_squad(sid, rng, hash(str(fight.data.get("name", ""))) + _spawned * 31, "wave%d" % _spawned, spots, Vector2(drop.x, drop.z), ctx)
+	var n := men.size()
+	for def in men:
+		def["state"] = "alert"
+		def["wave"] = true
 		_spawned += 1
 		queued.append({"def": def, "at": t + 2.6})          # out of the car once it stops
 	_say("wave", {"n": n, "who": {"police": "police", "army": "soldiers", "bureau": "the Bureau"}.get(str(w["who"]), "them")})
