@@ -26,6 +26,7 @@ const Targets := preload("res://v2/sim/targets.gd")
 const Line := preload("res://v2/combat/line.gd")
 const EnemySquads := preload("res://v2/combat/enemy_squads.gd")
 const Grenades := preload("res://v2/combat/grenades.gd")
+const Kit := preload("res://v2/combat/kit.gd")
 const Army := preload("res://v2/sim/army.gd")
 const Sabotage := preload("res://v2/combat/sabotage.gd")
 const DEPLOY_R := 7.0
@@ -41,6 +42,9 @@ const SHOUTS := [
 	{"id": "focus", "label": "FOCUS", "needs": "enemy", "say": "Him. Put him down."},
 	{"id": "medic", "label": "MEDIC", "needs": "fighter", "say": "Medic! Get to them!"},
 	{"id": "go", "label": "CARRY ON", "needs": "", "say": "Carry on. Your call."},
+	{"id": "frag", "label": "FRAG", "needs": "point", "say": "Frag it!"},
+	{"id": "smoke", "label": "SMOKE", "needs": "point", "say": "Smoke there!"},
+	{"id": "suppress", "label": "SUPPRESS", "needs": "point", "say": "Suppress! Keep him down!"},
 ]
 const NAME_COL := [Color(0.95, 0.8, 0.45), Color(0.6, 0.85, 1.0), Color(1.0, 0.55, 0.55), Color(0.7, 1.0, 0.6)]
 
@@ -99,6 +103,7 @@ var _pan_last := Vector2.ZERO
 var line                          # the line (v2/combat/line.gd): sectors, pairs, nerve, hold fire
 var squads = null                 # A2: their squads (v2/combat/enemy_squads.gd): the NCO's orders
 var nades = null                  # A2: grenades in the air and on the ground (v2/combat/grenades.gd)
+var kit = null                    # A3: our frags, smoke, SUPPRESS (v2/combat/kit.gd)
 var sab = null                    # A1: a sabotage op (v2/combat/sabotage.gd): charges, the fuse, their waves
 var mark_mode := false            # the next click on the overview puts the mark down
 var _deploy_btns: Array = []      # [Rect2, id]
@@ -162,6 +167,9 @@ func _ready() -> void:
 	nades = Grenades.new()
 	nades.setup(self)
 	nades.said.connect(_event)
+	kit = Kit.new()
+	kit.setup(self)
+	kit.said.connect(_event)
 	squads = EnemySquads.new()
 	squads.setup(self, nades)
 	squads.said.connect(_event)
@@ -460,6 +468,7 @@ func _process(delta: float) -> void:
 		en.tick(delta)
 		squads.tick(delta)
 		nades.tick(delta)
+		kit.tick(delta)
 		line.tick(delta)
 		sq.tick(delta)
 		if sab:
@@ -579,6 +588,17 @@ func issue(id: String, label: String, say_line: String, target = null, who_overr
 	Audio.play_at(world, "squelch", main_cam.global_position, -10.0)
 	if self.line:
 		self.line.rally(who)            # your voice steadies them
+	match id:                           # A3: the kit orders don't go through the squad's doctrine
+		"frag", "smoke":
+			if target is Vector3:
+				kit.throw_at(id, target, who)
+			return
+		"suppress":
+			if target is Vector3:
+				kit.suppress(target, who)
+			return
+		"fallback":
+			kit.smoke_cover()
 	sq.order(id, target, who)
 
 
@@ -1238,7 +1258,7 @@ func _task_text() -> String:
 func _draw_wheel() -> void:
 	var n := SHOUTS.size()
 	var r_in := 14.0
-	var r_out := 62.0
+	var r_out := 84.0                # 13 shouts since A3
 	hud.draw_circle(wheel_c, r_out + 6.0, Color(0, 0, 0, 0.55))
 	for i in n:
 		var a0 := -PI * 0.5 + (i - 0.5) * TAU / n
@@ -1284,6 +1304,10 @@ func _draw_report() -> void:
 	y += 12
 	if squads:
 		for l in squads.summary().slice(0, 4):          # A2: who they were and who led them
+			Pal.text(hud, Vector2(r.position.x + 18, y), str(l), 8, UI_DIM, HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 30)
+			y += 10
+	if kit:
+		for l in kit.summary():         # A3: what we threw
 			Pal.text(hud, Vector2(r.position.x + 18, y), str(l), 8, UI_DIM, HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 30)
 			y += 10
 	y += 4
@@ -1432,11 +1456,12 @@ func _return_home() -> void:
 		var used_mags := maxi(0, start_mags - 1 - a.mags)
 		var start_meds := int(a.st["meds"])
 		results.append({"id": a.id, "state": a.state,
-			"used": {"mags": used_mags, "meds": maxi(0, start_meds - a.meds), "flash": maxi(0, int(a.st["flash"]) - a.flashes), "charges": maxi(0, int(a.st["charges"]) - a.charges)}})
+			"used": {"mags": used_mags, "meds": maxi(0, start_meds - a.meds), "flash": maxi(0, int(a.st["flash"]) - a.flashes), "charges": maxi(0, int(a.st["charges"]) - a.charges),
+				"frags": maxi(0, int(a.st["frags"]) - a.frags), "smokes": maxi(0, int(a.st["smokes"]) - a.smokes)}})
 		if op:
 			results[-1].merge(op.fighter_result(a))
 	var loot: Array = []
-	var loot_map := {"smg": "guard_smg", "carbine": "bureau_carbine", "pistol": "service_pistol"}
+	var loot_map := {"smg": "guard_smg", "carbine": "bureau_carbine", "pistol": "service_pistol", "lmg": "section_mg"}
 	for a in squad:
 		# a guard's gun taken mid-fight comes home in their hands, whatever the outcome
 		if a.has_meta("swapped") and a.state != "dead":
@@ -1445,10 +1470,15 @@ func _return_home() -> void:
 		if e.has_meta("stripped"):
 			continue
 		if e.state in ["dead", "down", "cuffed", "surrendered"]:
+			var left := int(e.get_meta("def").get("grenades", 0)) - int(e.get_meta("thrown", 0))
+			if left > 0:
+				st.supplies["frag"] = int(st.supplies.get("frag", 0)) + left        # A3: a grenadier's unthrown frags
 			var wid: String = (e.get_meta("def") as Dictionary).get("gear", {}).get("weapon", "")
 			if loot_map.has(wid):
 				loot.append(loot_map[wid])
-				if wid != "pistol":
+				if wid == "lmg":
+					st.supplies["belt"] = int(st.supplies.get("belt", 0)) + 1          # A3: the gun comes with its belt
+				elif wid != "pistol":
 					st.supplies["mag_30"] = int(st.supplies.get("mag_30", 0)) + 1
 				else:
 					st.supplies["mag_pistol"] = int(st.supplies.get("mag_pistol", 0)) + 1
@@ -1554,6 +1584,7 @@ func _on_leave_chosen(id: String) -> void:
 			barks.append({"name": "YOU", "text": "Drop it. Everybody out, now!", "t": 0.0, "col": Color(1, 1, 1)})
 			if op:
 				op.choose("everyone")
+			kit.smoke_cover()                # under fire: smoke between us and them first (A3)
 			if sab:
 				sab.abort()
 				sq.bound_out(true)           # open ground: straight back to where we came in

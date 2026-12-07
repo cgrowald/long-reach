@@ -31,6 +31,7 @@ static func stats(gear: Dictionary, trait_id := "") -> Dictionary:
 		"jam": float(w.get("jam", 0.01)), "spot": false, "falloff": float(w.get("falloff", 0.0)), "suppress_r": float(w.get("suppress_r", 0.0)),
 		"plate": int(gear.get("plate", 0)), "mags": int(gear.get("mags", 3)), "meds": int(gear.get("meds", 1)),
 		"flash": int(gear.get("flash", 0)), "charges": int(gear.get("charges", 0)),
+		"frags": int(gear.get("frags", 0)), "smokes": int(gear.get("smokes", 0)), "wid": str(gear.get("weapon", "pistol")),
 	}
 	for a in gear.get("attach", []):
 		var at: Dictionary = (t.get("attachments", {}) as Dictionary).get(a, {})

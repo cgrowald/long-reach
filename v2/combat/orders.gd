@@ -75,6 +75,8 @@ func open_menu(mp: Vector2) -> void:
 			_add("INTERACT", "Flash & clear", func() -> void: _give("bang", "FLASH & CLEAR", "Bang it and clear.", door), flashes)
 			_add("INTERACT", "Breach, flash & wait", func() -> void: _give("bang_wait", "FLASH & WAIT", "Pop the door, flash it, and hold.", door), flashes)
 			_add("INTERACT", "Blow it", func() -> void: _give("charge", "BLOW IT", "Blow the door.", door), charges)
+			var shotgun: bool = sq.alive_fighters().any(func(f) -> bool: return str(f.st.get("wid", "")) == "pump_shotgun")
+			_add("INTERACT", "Shotgun the lock", func() -> void: _give("shotgun", "SHOTGUN", "Shoot the lock off.", door), shotgun)
 			_add("MOVE", "Stack up here", func() -> void: _give("stack", "STACK", "Stack up on that door.", door))
 		else:
 			var beyond: String = door["b"] if rid == door["a"] else door["a"]
@@ -86,13 +88,29 @@ func open_menu(mp: Vector2) -> void:
 		_add("MOVE", "Move here", func() -> void: _give("move", "MOVE", "Move up to there.", mv))
 		_add("MOVE", "Clear through to here", func() -> void: _give("push", "PUSH", "Push through to there.", rid))
 		_add("INTERACT", "Watch this spot", func() -> void: _give("cover", "WATCH", "Eyes on that.", g + Vector3(0, 1.2, 0)))
+		_kit_items(g)
 	else:
 		menu_title = "OUTSIDE"
+		_kit_items(g)
 	_add("HOLD", "Hold" if fight.recipients.is_empty() else "Hold (%s)" % _who_text(fight.recipients), func() -> void: _give("hold", "HOLD", "Hold! Hold there.", null))
 	_add("WITHDRAW", "Leave...", func() -> void: fight.leave.open_withdraw())     # the leave card (C5)
 	menu_hover = -1
 	if fight.game:
 		fight.game.sfx.play("tick_004", 1.2, -12.0)
+
+
+## A3: frag, smoke and suppressing fire on a spot (the ground, the street, a room).
+func _kit_items(g: Vector3) -> void:
+	var p := Vector3(g.x, 0, g.z)
+	var live: Array = fight.sq.alive_fighters()
+	var pool: Array = fight.recipients if not fight.recipients.is_empty() else live
+	var fr: bool = pool.any(func(f) -> bool: return f.alive() and f.frags > 0)
+	var sm: bool = pool.any(func(f) -> bool: return f.alive() and f.smokes > 0)
+	var nf: int = live.reduce(func(acc: int, f) -> int: return acc + f.frags, 0)
+	var ns: int = live.reduce(func(acc: int, f) -> int: return acc + f.smokes, 0)
+	_add("FIRE", "Frag here (%d)" % nf, func() -> void: _give("frag", "FRAG", "Frag it!", p), fr)
+	_add("FIRE", "Smoke here (%d)" % ns, func() -> void: _give("smoke", "SMOKE", "Smoke there!", p), sm)
+	_add("FIRE", "Suppress this spot", func() -> void: _give("suppress", "SUPPRESS", "Suppress! Keep him down!", p))
 
 
 func _add(section: String, label: String, call: Callable, enabled := true) -> void:

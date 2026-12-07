@@ -33,6 +33,8 @@ var mag_rounds := 0
 var mags := 0
 var meds := 0
 var flashes := 0
+var frags := 0                    # A3: frag and smoke grenades on them
+var smokes := 0
 var charges := 0
 var stunned := 0.0
 var tech := 0                    # 0-5: who can run a stick, and how fast the vault hack goes
@@ -105,6 +107,8 @@ func setup_actor(def: Dictionary, p_team: String, p_level: Node3D) -> void:
 	med_names = (def.get("med_names", []) as Array).duplicate()
 	flashes = int(st["flash"])
 	charges = int(st["charges"])
+	frags = int(st["frags"])
+	smokes = int(st["smokes"])
 	rng.seed = hash(id)
 	has_light = bool(st.get("spot", false))
 	if light:

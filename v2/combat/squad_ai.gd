@@ -100,7 +100,8 @@ func alive_fighters() -> Array:
 ## kind: stack, breach, bang, charge, push, hold, fallback, cover, focus, medic, go.
 ## target: a door dict, a room id, an actor, or a Vector3. who: [] = everyone.
 var objection: Dictionary = {}    # {kind, target, who, by, reason, suggest, suggest_label, t}
-const RISKY := ["push", "breach", "open", "move", "charge", "bang", "bang_wait"]
+const RISKY := ["push", "breach", "open", "move", "charge", "bang", "bang_wait", "shotgun"]
+var shotguns := 0                  # A3: locks shot off this fight
 
 
 func order(kind: String, target = null, who: Array = [], skip_check := false) -> void:
@@ -137,16 +138,16 @@ func order(kind: String, target = null, who: Array = [], skip_check := false) ->
 			auto = false
 			_set_stack(target, "", false)
 			_ack("stack", {"door": _door_name(target)})
-		"breach", "bang", "charge", "open", "bang_wait":
+		"breach", "bang", "charge", "open", "bang_wait", "shotgun":
 			auto = true          # after the room they go on to the next door and ask again (they never open one alone)
-			var how := {"breach": "kick", "bang": "bang", "charge": "charge", "open": "open", "bang_wait": "bang"}[kind] as String
+			var how := {"breach": "kick", "bang": "bang", "charge": "charge", "open": "open", "bang_wait": "bang", "shotgun": "shotgun"}[kind] as String
 			if task.get("type") == "stacked" and task.get("door") == target:
 				task["wait"] = kind == "bang_wait"
 				_set_breach(target, how)
 			else:
 				_set_stack(target, how, true)
 				task["wait"] = kind == "bang_wait"
-			_ack({"open": "breach", "bang_wait": "bang"}.get(kind, kind))
+			_ack({"open": "breach", "bang_wait": "bang", "shotgun": "breach"}.get(kind, kind))
 		"move":
 			auto = false
 			if target is Vector3:
@@ -419,7 +420,18 @@ func _opener(how: String):
 		for f in stack:
 			if f.charges > 0:
 				return f
+	if how == "shotgun":
+		var sg = _shotgunner(stack)
+		if sg != null:
+			return sg
 	return stack[0] if not stack.is_empty() else null
+
+
+func _shotgunner(stack: Array):
+	for f in stack:
+		if f.alive() and str(f.st.get("wid", "")) == "pump_shotgun" and f.mag_rounds + f.mags > 0:
+			return f
+	return null
 
 
 func _set_flow(d: Dictionary, into: String, _fast: bool) -> void:
@@ -679,7 +691,18 @@ func _tick_breach(delta: float) -> void:
 		if how == "charge" and b.charges <= 0:
 			how = "kick"
 			task["how"] = "kick"
-		var work := 0.7 if how == "kick" else (2.2 if how == "charge" else 0.9)
+		if how == "shotgun" and _shotgunner([b]) == null:
+			how = "kick"
+			task["how"] = "kick"
+		if how == "kick" and d["locked"] and float(task["t"]) < 0.05:
+			# locked and a shotgun in the stack: shoot the lock instead of kicking it three times (A3)
+			var sg = _shotgunner((task.get("stack", []) as Array) if not (task.get("stack", []) as Array).is_empty() else alive_fighters())
+			if sg != null:
+				how = "shotgun"
+				task["how"] = "shotgun"
+				sg.say("Locked. Shotgun up!", true)
+				return
+		var work := 0.7 if how == "kick" else (2.2 if how == "charge" else (0.5 if how == "shotgun" else 0.9))
 		if float(task["t"]) < work:
 			b.busy = 0.1
 			return
@@ -692,6 +715,12 @@ func _tick_breach(delta: float) -> void:
 			level.open_door(d, "kick")
 			Audio.play_at(level, "kick", level.door_world(d, 1.0), 2.0)
 			enemy_ai.noise(level.door_world(d), 14.0)
+		elif how == "shotgun":
+			shotguns += 1
+			b.mag_rounds = maxi(0, b.mag_rounds - 1)
+			level.open_door(d, "kick")
+			Audio.play_at(level, "carbine", level.door_world(d, 1.0), 6.0, 0.6)
+			enemy_ai.noise(level.door_world(d), 22.0)
 		elif how == "charge":
 			b.charges -= 1
 			level.open_door(d, "charge")

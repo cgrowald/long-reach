@@ -3,8 +3,8 @@
 The one place for "what is done, what is next". The design story lives in docs/ROADMAP.md ("START HERE") and
 docs/M4_VARIETY.md; this file is the short working list. Update it at the end of every session.
 
-**Goal now:** work docs/DEPTH_PLAN.md node by node (the depth loop, user 2026-12-07: go wild). A1, A2 done; next A3 grenades/smoke/heavier guns for us.
-**Last verify:** see the table's last row (run `tools/verify.sh`).
+**Goal now:** work docs/DEPTH_PLAN.md node by node (the depth loop, user 2026-12-07: go wild). A1, A2, A3 done; next A4 (see DEPTH_PLAN). The A3 diff still wants a reviewer pass.
+**Last verify:** 2026-12-07 after A3: smoke 0 errors, scripts 137/137, bots 10/10.
 
 ## Tasks
 | Task | Status | Check |
@@ -15,7 +15,7 @@ docs/M4_VARIETY.md; this file is the short working list. Update it at the end of
 | A1 plant + fuse + radio + waves + pulling + blast (door charges from the stash; the bench recipe is E2) | done 2026-12-07 | bot_sabotage |
 | A1 effects on the town (mast down, dark districts, repair) | done 2026-12-07 | bot_sabotage_town |
 | A2 their army: forces, squads, NCO orders, grenades, MG, officers who return, DOSSIER | done 2026-12-07 | bot_army, bot_army_fight |
-| A3 grenades, smoke, heavier guns (ours) | next | |
+| A3 grenades, smoke, heavier guns (ours): frag/smoke/SUPPRESS orders, smoke blocks sight, looted MG, shotgun lock | done 2026-12-07 | bot_kit |
 | User playtest of V6.0 + V6.1 | waiting | the user |
 | V6.2 propaganda, V6.3 rescue, V6.4 convoy ambush, V6.5 defending a district | later | |
 

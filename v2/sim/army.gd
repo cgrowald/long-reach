@@ -67,6 +67,8 @@ static func make_man(force_id: String, role: String, rng: RandomNumberGenerator,
 		e["lmg"] = true
 	if int(R.get("grenades", 0)) > 0:
 		e["grenades"] = int(R["grenades"])
+	if int(R.get("smokes", 0)) > 0:
+		e["smokes"] = int(R["smokes"])
 	if role == "nco":
 		e["nco"] = true
 		e["marks"] = {"patches": [{"body": "arm_l", "slot": "clothes", "colour": "red"}]}       # the armband

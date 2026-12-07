@@ -255,6 +255,8 @@ static func to_fighter(state: RefCounted, p: Dictionary) -> Dictionary:
 	var med_names: Array = []
 	var flash := 0
 	var charges := 0
+	var frags := 0
+	var smokes := 0
 	for e in p["grid"]:
 		var d := gdef(e["gear"])
 		if e["gear"] == ammo_gid:
@@ -266,6 +268,8 @@ static func to_fighter(state: RefCounted, p: Dictionary) -> Dictionary:
 			med_names.append(("your %s (%d stars)" % [str(d.get("name", "dressing")).to_lower(), stars]) if stars > 0 else str(d.get("name", "a bandage")).to_lower())
 		flash += int(d.get("flash", 0))
 		charges += int(d.get("charge", 0))
+		frags += int(d.get("frag", 0))
+		smokes += int(d.get("smoke", 0))
 	var plate := worn(state, p, "plate")
 	var head := worn(state, p, "head")
 	var face := worn(state, p, "face")
@@ -286,9 +290,10 @@ static func to_fighter(state: RefCounted, p: Dictionary) -> Dictionary:
 		"weapon_mesh": gdef(weapon_item.get("gear", "")).get("mesh", "") if not weapon_item.is_empty() else "",
 		"knees": false,
 		"armed": wid != "",
+		"lmg": wid == "lmg",
 		"gear": {"weapon": wid if wid != "" else "pistol", "round": "fmj", "attach": [],
 			"plate": int(gdef(plate.get("gear", "")).get("plate", 0)) if not plate.is_empty() else 0,
-			"mags": maxi(1, mags) if wid != "" else 0, "meds": meds, "flash": flash, "charges": charges},
+			"mags": maxi(1, mags) if wid != "" else 0, "meds": meds, "flash": flash, "charges": charges, "frags": frags, "smokes": smokes},
 	}
 
 
@@ -317,6 +322,8 @@ static func apply_op(state: RefCounted, results: Array, loot: Array) -> Array:
 		notes.append_array(_wounds(state, p, r))
 		_spend(state, p, "flash", int(used.get("flash", 0)))
 		_spend(state, p, "charge", int(used.get("charges", 0)))
+		_spend(state, p, "frag", int(used.get("frags", 0)))
+		_spend(state, p, "smoke", int(used.get("smokes", 0)))
 	for gid in loot:
 		add_item(state, gid, {"source": "loot"})
 		notes.append("Looted: %s" % gdef(gid).get("name", gid))
@@ -340,6 +347,10 @@ static func _spend(state: RefCounted, p: Dictionary, what: String, n: int) -> Ar
 					hit = d.has("flash")
 				"charge":
 					hit = d.has("charge")
+				"frag":
+					hit = d.has("frag")
+				"smoke":
+					hit = d.has("smoke")
 			if hit:
 				if e.has("item"):
 					var it := item_by_id(state, int(e["item"]))

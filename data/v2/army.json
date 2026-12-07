@@ -20,7 +20,7 @@
 	"roles": {
 		"nco": {"name": "NCO", "acc_add": 0.03, "morale_add": 0.1},
 		"mg": {"name": "machine gunner", "weapon": "lmg", "suppress_r": 3.0},
-		"grenadier": {"name": "grenadier", "grenades": 2},
+		"grenadier": {"name": "grenadier", "grenades": 2, "smokes": 1},
 		"marksman": {"name": "marksman", "weapon": "marksman", "acc_add": 0.1},
 		"breacher": {"name": "breacher", "weapon": "pump_shotgun"},
 		"rifleman": {"name": "rifleman"}
@@ -52,9 +52,18 @@
 	"nco_down_morale": 0.35,
 	"sit_still": 10.0,
 	"grenade": {"range": 20.0, "flight": 1.0, "cook": 1.6, "radius": 3.5, "dmg": 95.0, "cooldown": 6.0},
+	"smoke": {"radius": 4.0, "grow": 2.0, "life": 22.0, "thin": 5.0},
+	"kit": {"auto_frag_after": 10.0, "auto_frag_every": 15.0, "auto_frag_min": 7.0, "suppress_t": 8.0, "suppress_t_mg": 12.0, "shotgun_work": 0.5, "shotgun_noise": 22.0},
 	"officers": {"return_chance": 0.4, "acc_up": 0.05, "morale_up": 0.1, "lieutenant_after": 3, "kill_followers": 3, "kill_mood": 1},
 	"barks": {
 		"suppress": ["Suppress! Keep their heads down!", "Gun, put it on them!", "Pin them!"],
+		"smoke": ["Smoke! Pop smoke!", "Smoke out, move back!"],
+		"ours_frag": ["Frag out!", "Throwing! Heads down!", "Grenade, going over!"],
+		"ours_smoke": ["Smoke out!", "Popping smoke!", "Smoke, smoke, move!"],
+		"ours_far": ["Too far to throw from here.", "Can't reach that, boss."],
+		"ours_none": ["Nothing left to throw.", "We're out of those."],
+		"ours_close": ["Not with {name} that close.", "{name}'s right there, no."],
+		"ours_suppress": ["Suppressing!", "Putting rounds on it!", "Keep your heads down, covering!"],
 		"grenade": ["Grenade! Frag out!", "Throwing!", "Frag, behind the {cover}!"],
 		"flank_l": ["Two of you, go left!", "Left side, flank them!"],
 		"flank_r": ["Two of you, go right!", "Right side, round them!"],

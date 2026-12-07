@@ -28,6 +28,8 @@ What it runs, in order:
    - `bot_army.gd`: A2 their army rules (forces by district/heat, squads, stationed squads, officers who return); rules only.
    - `bot_army_fight.gd`: A2 Kessel Road against an army fire team (NCO, MG, grenadier, rifleman); PASS = suppress order, a grenade, the MG
      firing, their NCO down, the fight ends.
+   - `bot_kit.gd`: A3 our kit; PASS = frag/smoke counted and spent, smoke blocks sight (not blasts) and clears, SMOKE/FRAG/SUPPRESS
+     orders work, a locked door gets shot open by the shotgun.
 
 **PASS means:** smoke 0 errors, every script compiles, every bot prints PASS. Exit code 0.
 

@@ -167,10 +167,95 @@ func entry_spots(d: Dictionary, into: String) -> Array:
 
 
 ## Clear line from a to b (walls and closed doors block)?
+## Can a look (or an aimed shot) get from a to b? Walls, and smoke (A3) blocks sight both ways.
 func clear_line(a: Vector3, b: Vector3) -> bool:
+	return solid_line(a, b) and not smoke_between(a, b)
+
+
+## Walls only (blasts, sound): smoke doesn't stop a grenade.
+func solid_line(a: Vector3, b: Vector3) -> bool:
 	var q := PhysicsRayQueryParameters3D.create(a, b)
 	q.collision_mask = 1
 	return get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+
+
+# ------------------------------------------------------------------ smoke (A3)
+
+var smokes: Array = []              # {pos, r, t, node}: r = the current radius, t = age
+
+
+## A cloud blocks the line if the line passes through its thick part (the core, 85% of the radius).
+func smoke_between(a: Vector3, b: Vector3) -> bool:
+	for s in smokes:
+		var r := float(s["r"]) * 0.85
+		if r < 0.8:
+			continue
+		var c: Vector3 = s["pos"] + Vector3(0, 1.0, 0)
+		var ab := b - a
+		var k := clampf((c - a).dot(ab) / maxf(ab.length_squared(), 0.0001), 0.0, 1.0)
+		if (a + ab * k).distance_to(c) < r:
+			return true
+	return false
+
+
+func in_smoke(p: Vector3) -> bool:
+	for s in smokes:
+		if Vector2(p.x, p.z).distance_to(Vector2(s["pos"].x, s["pos"].z)) < float(s["r"]) * 0.85:
+			return true
+	return false
+
+
+func add_smoke(at: Vector3) -> void:
+	var root := Node3D.new()
+	add_child(root)
+	root.global_position = Vector3(at.x, 0, at.z)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(at)
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.albedo_color = Color(0.6, 0.61, 0.6, 0.5)
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	for i in 9:
+		var m := MeshInstance3D.new()
+		var sm := SphereMesh.new()
+		sm.radius = 0.5
+		sm.height = 0.8
+		sm.radial_segments = 10
+		sm.rings = 5
+		m.mesh = sm
+		m.material_override = mat
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var ang := TAU * i / 9.0 + rng.randf() * 0.5
+		var d := 0.0 if i == 0 else rng.randf_range(0.45, 0.8)
+		m.position = Vector3(cos(ang) * d, rng.randf_range(0.5, 1.5), sin(ang) * d)
+		m.set_meta("unit", m.position)
+		root.add_child(m)
+	smokes.append({"pos": Vector3(at.x, 0, at.z), "r": 0.0, "t": 0.0, "node": root, "mat": mat})
+
+
+## Grow, hang, thin out (numbers: data/v2/army.json "smoke").
+func tick_smoke(delta: float, S: Dictionary) -> void:
+	var rmax := float(S.get("radius", 4.0))
+	var grow := float(S.get("grow", 2.0))
+	var life := float(S.get("life", 22.0))
+	var thin := float(S.get("thin", 5.0))
+	for s in smokes.duplicate():
+		s["t"] = float(s["t"]) + delta
+		var t := float(s["t"])
+		var k := clampf(t / grow, 0.0, 1.0)
+		if t > life - thin:
+			k = clampf((life - t) / thin, 0.0, 1.0)
+		s["r"] = rmax * sqrt(k) if t < grow else rmax * k
+		var root: Node3D = s["node"]
+		for m in root.get_children():
+			var u: Vector3 = m.get_meta("unit")
+			m.position = Vector3(u.x * float(s["r"]), u.y * (0.6 + 0.6 * k), u.z * float(s["r"]))
+			m.scale = Vector3.ONE * maxf(0.05, float(s["r"]) * 0.75)
+		(s["mat"] as StandardMaterial3D).albedo_color.a = 0.5 * clampf(k * 1.5, 0.0, 1.0)
+		if t >= life:
+			root.queue_free()
+			smokes.erase(s)
 
 
 # ------------------------------------------------------------------ doors

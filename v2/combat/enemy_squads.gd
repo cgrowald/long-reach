@@ -181,6 +181,7 @@ func _order(S: Dictionary, alive: Array) -> void:
 	if can.has("fall_back") and not S["fell_back"] and alive.size() * 2 <= int(S["size"]) and int(S["size"]) >= 3:
 		S["fell_back"] = true
 		_give("fall_back", nco)
+		_pop_smoke(alive)
 		for e in alive:
 			_fall_back(e)
 		return
@@ -293,6 +294,23 @@ func _grenade_target(gren, alive: Array):
 			bs = s
 			best = f
 	return best
+
+
+## A3: whoever carries smoke pops it between them and us as they pull back.
+func _pop_smoke(alive: Array) -> void:
+	for e in alive:
+		if int(e.get_meta("def").get("smokes", 0)) - int(e.get_meta("smoked", 0)) <= 0 or e.stunned > 0.0:
+			continue
+		var to_us: Vector3 = _toward_us(e)
+		var p: Vector3 = e.global_position + to_us * 4.0
+		p.y = 0.0
+		if not level.walkable(p):
+			p = e.global_position + to_us * 2.0
+			p.y = 0.0
+		e.set_meta("smoked", int(e.get_meta("smoked", 0)) + 1)
+		e.bark_custom(_bark("smoke"))
+		nades.throw(e, p, "smoke")
+		return
 
 
 func _fall_back(e) -> void:

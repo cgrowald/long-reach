@@ -1,5 +1,5 @@
 extends RefCounted
-## Frag grenades in the fight (A2: their grenadiers; A3 gives you the same). A throw is a visible arc; it lands,
+## Frag and smoke grenades in the fight (A2: their grenadiers; A3: yours, and smoke for both). A throw is a visible arc; it lands,
 ## cooks, then blasts everyone in the ring. Cover between you and it (a wall: almost all of it; low cover: half)
 ## and lying low help. Anyone who sees it land shouts and runs out of the ring if they can (`dodge` meta: the
 ## squad brains leave a dodging fighter alone until it's gone off). Numbers: data/v2/army.json "grenade".
@@ -12,9 +12,11 @@ const Content := preload("res://v2/sim/content.gd")
 var fight: Node
 var level: Node3D
 var G: Dictionary = {}
+var S: Dictionary = {}           # smoke numbers (A3)
 var live: Array = []             # {node, from, to, t, flight, cook, landed, team, thrower}
 var thrown := 0                  # for the bots and the report
 var blasts := 0
+var smokes_thrown := 0
 var rng := RandomNumberGenerator.new()
 
 
@@ -22,6 +24,7 @@ func setup(p_fight: Node) -> void:
 	fight = p_fight
 	level = p_fight.level
 	G = Content.get_file("army").get("grenade", {})
+	S = Content.get_file("army").get("smoke", {})
 	rng.seed = 4711
 
 
@@ -30,7 +33,7 @@ func radius() -> float:
 
 
 ## Throw from `who` at a point. The arc takes `flight` seconds.
-func throw(who, to: Vector3) -> void:
+func throw(who, to: Vector3, kind := "frag") -> void:
 	var from: Vector3 = who.global_position + Vector3(0, 1.6, 0)
 	to = _land_point(from, to)
 	var n := MeshInstance3D.new()
@@ -38,12 +41,15 @@ func throw(who, to: Vector3) -> void:
 	sm.radius = 0.07
 	sm.height = 0.14
 	n.mesh = sm
-	n.material_override = level.flat(Color(0.22, 0.26, 0.16))
+	n.material_override = level.flat(Color(0.22, 0.26, 0.16) if kind == "frag" else Color(0.55, 0.57, 0.55))
 	level.add_child(n)
 	n.global_position = from
 	live.append({"node": n, "from": from, "to": to, "t": 0.0, "flight": float(G.get("flight", 1.0)) * clampf(from.distance_to(to) / 14.0, 0.6, 1.3),
-		"cook": float(G.get("cook", 1.6)), "landed": false, "team": who.team, "thrower": who})
-	thrown += 1
+		"cook": float(G.get("cook", 1.6)), "landed": false, "team": who.team, "thrower": who, "kind": kind})
+	if kind == "smoke":
+		smokes_thrown += 1
+	else:
+		thrown += 1
 	Audio.play_at(level, "click", from, -10.0, 1.4)
 
 
@@ -68,12 +74,15 @@ func _land_point(from: Vector3, to: Vector3) -> Vector3:
 ## Is p inside a ring that's about to go? (the squad brains keep out)
 func danger_at(p: Vector3, pad := 1.0) -> bool:
 	for g in live:
+		if g.get("kind", "frag") == "smoke":
+			continue
 		if (g["to"] as Vector3).distance_to(Vector3(p.x, 0, p.z)) < radius() + pad:
 			return true
 	return false
 
 
 func tick(delta: float) -> void:
+	level.tick_smoke(delta, S)
 	for g in live.duplicate():
 		var n: MeshInstance3D = g["node"]
 		if not g["landed"]:
@@ -85,7 +94,13 @@ func tick(delta: float) -> void:
 			if k >= 1.0:
 				g["landed"] = true
 				Audio.play_at(level, "click", g["to"], -4.0, 0.6)
-				_warn(g)
+				if g.get("kind", "frag") == "smoke":
+					level.add_smoke(g["to"])
+					Audio.play_at(level, "squelch", g["to"], -6.0, 0.5)
+					n.queue_free()
+					live.erase(g)
+				else:
+					_warn(g)
 			continue
 		g["cook"] = float(g["cook"]) - delta
 		if float(g["cook"]) <= 0.0:
@@ -167,7 +182,7 @@ func _blow(g: Dictionary) -> void:
 			continue
 		var dmg := float(G.get("dmg", 150.0)) * pow(1.0 - d / r, 1.4)
 		var src := at + Vector3(0, 0.3, 0)
-		if not level.clear_line(src, a.chest_pos()):
+		if not level.solid_line(src, a.chest_pos()):
 			dmg *= 0.15            # a wall between
 		elif level.cover and level.cover.between(src, a.chest_pos(), a.crouch > 0.5) > 0.0:
 			dmg *= 0.5             # behind something low
@@ -187,11 +202,27 @@ func _blow(g: Dictionary) -> void:
 
 ## The arcs in the air and the rings on the ground (the overview).
 func draw(ci: CanvasItem, ov, img: Rect2) -> void:
-	if live.is_empty() or img.size.x <= 0.0:
+	if (live.is_empty() and level.smokes.is_empty()) or img.size.x <= 0.0:
 		return
 	var sc := img.size / Vector2(ov.vp.size)
 	var red := Color(1.0, 0.25, 0.15)
+	var grey := Color(0.85, 0.88, 0.9)
+	for s in level.smokes:
+		var sc2: Vector2 = ov.to_px(s["pos"])
+		if sc2.x < 0 or float(s["r"]) < 0.3:
+			continue
+		var ce: Vector2 = img.position + sc2 * sc
+		var ed: Vector2 = img.position + ov.to_px((s["pos"] as Vector3) + Vector3(float(s["r"]), 0, 0)) * sc
+		ci.draw_circle(ce, ed.distance_to(ce), Color(grey, 0.28))
+		ci.draw_arc(ce, ed.distance_to(ce), 0, TAU, 28, Color(grey, 0.6), 1.0)
 	for g in live:
+		if g.get("kind", "frag") == "smoke":
+			var np2: Vector2 = ov.to_px((g["node"] as Node3D).global_position)
+			var tp: Vector2 = ov.to_px(g["to"])
+			if np2.x >= 0 and tp.x >= 0:
+				ci.draw_line(img.position + np2 * sc, img.position + tp * sc, Color(grey, 0.5), 1.0)
+				ci.draw_circle(img.position + np2 * sc, 2.5, grey)
+			continue
 		var pc: Vector2 = ov.to_px(g["to"])
 		if pc.x < 0:
 			continue
