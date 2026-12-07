@@ -1,0 +1,34 @@
+---
+name: verify
+description: Run every check on this Godot project (smoke run, script compile, gameplay bots) and report pass/fail counts. Use at the end of every session, after any code change, and inside loops.
+---
+
+# Verify
+
+Run from the repo root:
+
+```bash
+tools/verify.sh            # everything (about 1-5 minutes; run it in the background)
+tools/verify.sh --quick    # smoke + scripts only (about 1 minute)
+```
+
+Godot comes from `$GODOT`, else `/opt/godot/godot` (the long-reach cloud environment installs it there).
+On the user's Windows PC use the console exe from CLAUDE.md as `GODOT`.
+
+What it runs, in order:
+1. **Import**: `$GODOT --headless --path . --import` (also makes `.gd.uid` files: commit them).
+2. **Smoke**: `$GODOT --headless --path . --quit-after 120`; counts lines with `SCRIPT ERROR` or `Parse Error`.
+3. **Scripts**: `--check-only --script` on every `.gd` in `v2/` and `tests/`.
+4. **Bots** (`tests/bot_*.gd`, `--headless --fixed-fps 60`), each prints one `PASS` or `FAIL` line:
+   - `bot_kessel_line.gd`: Kessel Road with a proper set-up; PASS = the deputy taken, nobody dead.
+   - `bot_building.gd gen:office:123` and `gen:bar:77`: generated building raids; PASS = success.
+
+**PASS means:** smoke 0 errors, every script compiles, every bot prints PASS. Exit code 0.
+
+Report exactly the summary line, e.g. `VERIFY: smoke 0 errors, scripts 124/124, bots 3/3`, plus the names of
+anything that failed. Bots never touch the user's saves (they point SaveStore.dir and Settings.path at
+`user://bot_*` first); any new bot must do the same.
+
+What this can't check: fun, feel, looks, sound. Say so; only the user playing judges those.
+Adding a bot: copy one in `tests/`, print `PASS <name>: ...` or `FAIL <name>: ...`, add it to the BOTS list in
+`tools/verify.sh`.

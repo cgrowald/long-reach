@@ -2,6 +2,23 @@
 
 Underground resistance game: a reluctant parent in a generated country builds a movement from nothing (laptop, workbench, cells) into an army that storms the capital. **Read `docs/HISTORY.md` and `docs/CORE_LOOP.md` first (the current loop, 2026-11-21 restart), then `docs/RESTART.md`; `docs/GAME_DESIGN.md` (source of truth; update its Decisions Log on every user decision). Also: `docs/OPEN_PC_AND_ECONOMY.md` (the open PC, market, gadgets, benches, heat, economy, gaps: NEXT BUILD), `docs/COMBAT_PROTOTYPE.md` (watch-and-decide), `docs/PROOF_AND_INTEL.md` (the 4-path need template + the Annex hacking lab), `docs/STORY_PREMISE.md` (cast, arc, scenes the user writes), `docs/FIRST_WEEK.md` (paper playtest of the opening), `docs/TERMINAL.md` (the laptop OS). The old counter-terror game (M0-M7) is archived in `docs/archive/`; its code stays and gets reused.
 
+## Session routine (loops and normal sessions)
+- **Start:** read `PROGRESS.md` and `git log -20`, then docs/ROADMAP.md "START HERE".
+- **End:** run the `verify` skill (`tools/verify.sh`). Update PROGRESS.md (done, next, blockers, the verify line). Commit with a clear message and push to the session's `claude/` branch only.
+- **After any correction from the user, add a rule to "Rules from corrections" below so the mistake does not repeat.**
+- Subagents: `reviewer` (reads the diff, lists bugs, writes no code) and `tester` (runs verify, reports numbers only), in `.claude/agents/`.
+
+## Loop safety (needs the user's OK first)
+- Pushing to `main`, opening or merging a PR, force-pushing, rewriting history.
+- Any download (assets, tools, packages beyond what the environment installs).
+- Deleting files or old code; editing story text in `data/` or design docs' decisions.
+- Any design call: new gap questions go to the user, loops never invent the answers. A new milestone needs the user's answers and ends in a playtest.
+- Environment or network changes.
+- Limits: `/goal` at most 10 tries; `/loop` at most 6 rounds; a subagent about 30 turns; each Godot run under 10 minutes, in the background; stop and ask if the same failure comes back 3 times.
+
+## Rules from corrections
+- (none yet)
+
 ## Working with the user
 - The user does not write code. They direct, playtest, and make design calls. Claude writes all code.
 - Do as much as possible without asking, BUT before each milestone **list the gaps you will run into and ask** (user request 2026-11-20): things an LLM tends to gloss over (saves, pacing, tone limits, audio/art sourcing, what "fun" means minute to minute).
@@ -10,15 +27,15 @@ Underground resistance game: a reluctant parent in a generated country builds a 
 - Old counter-terror code: delete each part once its replacement exists (user 2026-11-20).
 - Art: Claude makes Blender models, the user tweaks them (docs/ART_GUIDE.md). Ask the user for reference screenshots before deciding a look.
 - The user writes some of the story text (docs/WRITING_GUIDE.md): keep all text in data/ JSON, never overwrite user-written text without asking, check `git log` on data files before rewriting them.
-- Shared brain: the user's Obsidian vault `C:\Users\Chandler\Documents\Obsidian\Second Brain`, folder `05 Projects/Uprising Game/`. Append the user's new ideas to `Uprising - Running Thoughts.md` (dated, short bullets, no em/en dashes) and refresh the README's status and space-usage line.
+- Shared brain (only reachable from the user's PC, not cloud sessions; there, put the ideas in the ROADMAP parking lot and say so): the user's Obsidian vault `C:\Users\Chandler\Documents\Obsidian\Second Brain`, folder `05 Projects/Uprising Game/`. Append the user's new ideas to `Uprising - Running Thoughts.md` (dated, short bullets, no em/en dashes) and refresh the README's status and space-usage line.
 - Downloads need explicit user permission. Never kill the user's Godot editor. Warn before long silent runs.
 
 ## Tech
 - Godot 4.7, GDScript, Forward+. Project root = repo root. Main scene: `res://v2/title.tscn` (v2 debug shell, see docs/SHELL.md). The old build (terminal/, tactical/watch/, etc.) is tagged `v1-final`; copy pieces into v2/ only when they fit.
-- Godot exe: `C:\Users\Chandler\Tools\Godot\Godot_v4.7.2-stable_win64.exe` (`_console` variant for headless runs).
+- Godot exe: `C:\Users\Chandler\Tools\Godot\Godot_v4.7.2-stable_win64.exe` (`_console` variant for headless runs). Cloud sessions on the **long-reach** environment: `$GODOT` = `/opt/godot/godot` (its setup script installs it). Screenshots in the cloud: `VK_ICD_FILENAMES=/opt/lavapipe/lvp_icd.json xvfb-run -a -s "-screen 0 1600x900x24" $GODOT --path . --resolution 1600x900 --script <file>`. No Blender in the cloud.
 - Blender 5.3 for generated low-poly models: `C:\Program Files\Blender Foundation\Blender 5.3\blender.exe --background --factory-startup --python <script.py>`.
-- How to test (smoke runs, behaviour scripts, screenshots): see the `godot-verify` skill in `.claude/skills/`.
-- Saves: tests MUST point save paths (`Campaign.save_path`, `TerminalState` save path) at test files, never the user's `user://` saves.
+- How to test: the `verify` skill runs everything (`tools/verify.sh`: smoke, script compile, the bots in `tests/`). Writing new behaviour scripts and screenshots: the `godot-verify` skill.
+- Saves: tests MUST point `v2/sim/save_store.gd` `dir` and `v2/sim/settings.gd` `path` at `user://bot_*`, never the user's saves (`user://saves_v2`, `user://settings_v2.cfg`).
 - PowerShell 5.1 mangles UTF-8 with Get-Content/Set-Content: use Write/Edit tools. Bash heredocs with apostrophes fail in this harness: write scratch files with the Write tool.
 
 ## Architecture rules
@@ -38,6 +55,11 @@ Underground resistance game: a reluctant parent in a generated country builds a 
 
 ## Layout
 ```
+v2/          THE GAME NOW: game.gd (autoload Game), title, garage + stations/, world/ (3D garage), os/ (the HEARTH PC + apps), combat/ (fights: fight, level, actor, squad_ai, enemy_ai, cover, line, orders, overview), map/ (town map), sim/ (rules, no nodes), ui/
+data/v2/     all v2 content (combat levels, buildings, targets, districts, recipes, gear, os, economy)
+tests/       bot checks (bot_*.gd, print PASS/FAIL); tools/verify.sh runs them all
+PROGRESS.md  done / next / blockers (the short working list)
+--- older (v1, kept to reuse) ---
 docs/        GAME_DESIGN.md, FIRST_WEEK.md, TERMINAL.md, archive/ (counter-terror docs + old notes)
 terminal/    the garage + laptop: terminal.gd (flow, HUD, OS viewport), room3d.gd (3D garage, views, picking), desktop, window frame, apps/*
 art/         garage.glb (loaded) + audio/; art/src/ (.gdignore) holds make_garage.py and garage.blend
@@ -88,5 +110,6 @@ people/ hq/ world/ tactical/   old counter-terror code (portraits, roster, map d
 - 2026-11-25: **M4 V3 built: the building generator** (docs/M4_VARIETY.md section 7): v2/sim/building_gen.gd + data/v2/buildings.json (treemap floor plans: bar, office, clinic, gun shop, police post, depot; level id `gen:<type>:<seed>`). The plan sheet sketches the place; title > Combat: generated building. The depot raid now runs on a fresh generated depot each time. Next: V4 targets + rewards.
 - 2026-11-26: **M4 V4 built: targets and rewards** (docs/M4_VARIETY.md section 9): v2/sim/targets.gd + data/v2/targets.json; PC apps Targets and Contacts (v2/os/apps/targets.gd, contacts.gd); fixed targets (police HQ, refinery, radio mast, Kessel Road), pop-ups from hacks/chair/Nod/jobs, scouting layers, ready read, loot crates (level.gd loots, squad_ai _loot_crate), rare zip cuffs, prisoners to the chair, burn it after, five groups with trust/jobs/favours. New building types refinery, radio, library. Next: V5 the Paper Mario map.
 - 2026-11-26: **M4 V5 part 1: the town map** (docs/M4_VARIETY.md section 11): v2/sim/town.gd + data/v2/districts.json (districts to the citadel, keys, the front), v2/map/town_view.gd (WASD cut-out, patrols with torches, places, Tram Yard, Tab whole town). Roller door goes out onto it; Targets app OPEN THE MAP. Next: V5 part 2 (garrisons + auto-battle defence, reprisals, recruits).
-- 2026-12-01: **M4 V6.0 built: the setup and the line** (docs/M4_VARIETY.md sections 13-15; user's Jagged Alliance note: set your guys up for the best shot, keep the line from breaking): v2/combat/line.gd (wedges, gaps the enemy goes for, buddy pairs, nerve, hold fire), a set-up screen before open fights, the plan pause (drag people while paused, Space runs all). Next: V6.1 sabotage (radio mast + transformer), then the user plays. Order after: propaganda, rescue, convoy ambush, defending a district. Gunsmith revamp parked until combat is refined. Cloud sessions: Godot 4.7.2 Linux in the scratchpad, screenshots via xvfb-run + VK_ICD_FILENAMES=/opt/lavapipe/lvp_icd.json.
 - 2026-11-26: **M4 V5 part 2: holding districts** (docs/M4_VARIETY.md section 12): walk-in militia, garrisons + guns (map: G), nightly counterattacks as auto battles, reprisals, the bar. Next: V6 more op types (gap questions first).
+- 2026-12-01: **M4 V6.0 built: the setup and the line** (docs/M4_VARIETY.md sections 13-15; user's Jagged Alliance note: set your guys up for the best shot, keep the line from breaking): v2/combat/line.gd (wedges, gaps the enemy goes for, buddy pairs, nerve, hold fire), a set-up screen before open fights, the plan pause (drag people while paused, Space runs all). Next: V6.1 sabotage (radio mast + transformer), then the user plays. Order after: propaganda, rescue, convoy ambush, defending a district. Gunsmith revamp parked until combat is refined. Cloud sessions: Godot 4.7.2 Linux in the scratchpad, screenshots via xvfb-run + VK_ICD_FILENAMES=/opt/lavapipe/lvp_icd.json.
+- 2026-12-07: **loop setup**: PROGRESS.md, tests/ (bots), tools/verify.sh, the verify skill, reviewer + tester agents, the long-reach cloud environment (installs Godot to /opt/godot).
