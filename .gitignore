@@ -11,3 +11,6 @@
 .DS_Store
 Thumbs.db
 *.blend1
+
+# Godot import files for the doc screenshots (made by every import run)
+docs/shots/*.import
