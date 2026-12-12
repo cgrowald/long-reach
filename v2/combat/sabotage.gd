@@ -248,7 +248,7 @@ func _alarm() -> void:
 			man = e
 	if man != null and man.state == "ok":
 		call_t = t
-		_say("radio", {"site": "mast" if type == "mast" else "substation"}, man)
+		_say("radio", {"site": {"mast": "mast", "transformer": "substation", "square": "square"}.get(type, "site")}, man)
 		said.emit("THEY'VE CALLED IT IN. Cars on the way.")
 	else:
 		call_t = t + float(D.get("late_call", 35.0))

@@ -66,7 +66,7 @@ func _physics_process(delta: float) -> bool:
 		var fails: Array = []
 		if int(S.orders.get("suppress", 0)) < 1:
 			fails.append("no suppress order")
-		if fight.nades.thrown < 1 or fight.nades.blasts < 1:
+		if fight.nades.their_thrown < 1 or fight.nades.blasts < 1:
 			fails.append("no grenade")
 		if mg_shots < 8:
 			fails.append("the MG barely fired")

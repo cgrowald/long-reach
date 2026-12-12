@@ -135,6 +135,9 @@ func _draw() -> void:
 	sel = clampi(sel, 0, maxi(0, L.size() - 1))
 	P.text(self, Vector2(6, 3), "TARGETS  (%d)" % L.size(), P.INK)
 	var sab := Targets.Sabotage.status_line(state())          # A1: the mast down, dark districts
+	var murals := Targets.Propaganda.status_line(state())       # A4: murals still standing
+	if murals != "":
+		sab = (sab + "  " + murals).strip_edges()
 	if sab != "":
 		P.text(self, Vector2(LIST_W + 6, 3), P.fit(sab, size.x - LIST_W - 126), P.BAD)
 	P.text(self, Vector2(LIST_W - 120, 3), "%d action%s left tonight" % [int(state().actions), "" if int(state().actions) == 1 else "s"], P.INK_DIM, HORIZONTAL_ALIGNMENT_RIGHT, 116)
@@ -181,6 +184,8 @@ func _detail(t: Dictionary, r: Rect2) -> void:
 	y = _wrap(str(t.get("line", "")), x, y, w, P.INK, 3)
 	if Targets.Sabotage.is_site_type(str(t["type"])):
 		y = _wrap(Targets.Sabotage.promise(t), x, y, w, P.COPPER, 3)          # A1: what dropping it does
+	elif str(t["type"]) == "square":
+		y = _wrap(Targets.Propaganda.promise(t), x, y, w, P.COPPER, 3)        # A4: what the footage does
 	if str(t.get("district", "")) != "":
 		var L := Targets.Town.layout(state())
 		var dn := str(Targets.Town.district(L, str(t["district"])).get("name", t["district"]))

@@ -380,8 +380,8 @@ func summary() -> Array:
 			lead = " Led by %s: %s." % [str(nco.fighter_name), {"dead": "dead", "down": "down", "fled": "ran", "surrendered": "gave up", "cuffed": "taken"}.get(str(nco.state), "got away")]
 		var nm := str(S["name"])
 		lines.append("%s (%d): %d down, %d gave up, %d ran.%s" % [nm.left(1).to_upper() + nm.substr(1), m.size(), down, gave, ran, lead])
-	if nades and nades.thrown > 0:
-		lines.append("Grenades thrown at us: %d." % nades.thrown)
+	if nades and nades.their_thrown > 0:
+		lines.append("Grenades thrown at us: %d." % nades.their_thrown)
 	return lines
 
 

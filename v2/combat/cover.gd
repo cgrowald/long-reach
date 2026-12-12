@@ -31,6 +31,14 @@ const KINDS := {
 	"footing": {"size": Vector3(1.4, 0.9, 1.4), "protect": 0.95, "col": Color(0.5, 0.49, 0.45)},
 	"transformer": {"size": Vector3(2.8, 2.5, 1.9), "protect": 1.0, "col": Color(0.32, 0.36, 0.33), "tall": true},
 	"cable_drum": {"size": Vector3(1.4, 1.4, 0.9), "protect": 0.7, "col": Color(0.42, 0.32, 0.2)},
+	# A4 the town square (v2/sim/square_gen.gd): building fronts and the mural wall (tall), the statue and flag
+	# plinths, planters, benches, the police kiosk, the poster hoarding
+	"facade": {"size": Vector3(6.0, 5.0, 0.6), "protect": 1.0, "col": Color(0.52, 0.48, 0.42), "tall": true, "nospots": true},
+	"plinth": {"size": Vector3(2.2, 1.3, 2.2), "protect": 1.0, "col": Color(0.55, 0.53, 0.5)},
+	"planter": {"size": Vector3(1.6, 0.8, 1.6), "protect": 0.75, "col": Color(0.4, 0.37, 0.32)},
+	"bench": {"size": Vector3(1.8, 0.55, 0.55), "protect": 0.35, "col": Color(0.36, 0.27, 0.18)},
+	"kiosk": {"size": Vector3(2.4, 2.6, 2.0), "protect": 1.0, "col": Color(0.24, 0.28, 0.36), "tall": true},
+	"hoarding": {"size": Vector3(3.0, 2.4, 0.25), "protect": 0.9, "col": Color(0.3, 0.27, 0.22), "tall": true},
 }
 
 var level: Node3D

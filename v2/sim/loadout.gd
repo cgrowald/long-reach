@@ -257,6 +257,8 @@ static func to_fighter(state: RefCounted, p: Dictionary) -> Dictionary:
 	var charges := 0
 	var frags := 0
 	var smokes := 0
+	var cameras := 0
+	var paints := 0
 	for e in p["grid"]:
 		var d := gdef(e["gear"])
 		if e["gear"] == ammo_gid:
@@ -270,6 +272,8 @@ static func to_fighter(state: RefCounted, p: Dictionary) -> Dictionary:
 		charges += int(d.get("charge", 0))
 		frags += int(d.get("frag", 0))
 		smokes += int(d.get("smoke", 0))
+		cameras += int(d.get("camera", 0))
+		paints += int(d.get("paint", 0))
 	var plate := worn(state, p, "plate")
 	var head := worn(state, p, "head")
 	var face := worn(state, p, "face")
@@ -293,7 +297,7 @@ static func to_fighter(state: RefCounted, p: Dictionary) -> Dictionary:
 		"lmg": wid == "lmg",
 		"gear": {"weapon": wid if wid != "" else "pistol", "round": "fmj", "attach": [],
 			"plate": int(gdef(plate.get("gear", "")).get("plate", 0)) if not plate.is_empty() else 0,
-			"mags": maxi(1, mags) if wid != "" else 0, "meds": meds, "flash": flash, "charges": charges, "frags": frags, "smokes": smokes},
+			"mags": maxi(1, mags) if wid != "" else 0, "meds": meds, "flash": flash, "charges": charges, "frags": frags, "smokes": smokes, "cameras": cameras, "paints": paints},
 	}
 
 
@@ -324,6 +328,7 @@ static func apply_op(state: RefCounted, results: Array, loot: Array) -> Array:
 		_spend(state, p, "charge", int(used.get("charges", 0)))
 		_spend(state, p, "frag", int(used.get("frags", 0)))
 		_spend(state, p, "smoke", int(used.get("smokes", 0)))
+		_spend(state, p, "paint", int(used.get("paints", 0)))
 	for gid in loot:
 		add_item(state, gid, {"source": "loot"})
 		notes.append("Looted: %s" % gdef(gid).get("name", gid))
@@ -351,6 +356,8 @@ static func _spend(state: RefCounted, p: Dictionary, what: String, n: int) -> Ar
 					hit = d.has("frag")
 				"smoke":
 					hit = d.has("smoke")
+				"paint":
+					hit = d.has("paint")
 			if hit:
 				if e.has("item"):
 					var it := item_by_id(state, int(e["item"]))

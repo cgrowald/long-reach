@@ -17,6 +17,7 @@ var live: Array = []             # {node, from, to, t, flight, cook, landed, tea
 var thrown := 0                  # for the bots and the report
 var blasts := 0
 var smokes_thrown := 0
+var their_thrown := 0            # frags thrown by their side (the report, bot_army_fight)
 var rng := RandomNumberGenerator.new()
 
 
@@ -50,6 +51,8 @@ func throw(who, to: Vector3, kind := "frag") -> void:
 		smokes_thrown += 1
 	else:
 		thrown += 1
+		if who.team != "us":
+			their_thrown += 1
 	Audio.play_at(level, "click", from, -10.0, 1.4)
 
 

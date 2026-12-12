@@ -403,7 +403,7 @@ func _auto_pack() -> void:
 			continue                 # the stick goes to whoever you choose, by hand
 		want.append({"gear": it["gear"], "item": int(it["id"])})
 		break
-	for gid in ["flash", "charge"]:
+	for gid in ["flash", "charge", "frag", "smoke", "paint", "camera"]:
 		if int(st.supplies.get(gid, 0)) > 0:
 			want.append({"gear": gid})
 	for w in want:
@@ -712,7 +712,7 @@ func _draw_rig(st, p: Dictionary) -> void:
 		var col := Color(0.4, 0.36, 0.24)
 		if d.has("med"):
 			col = Color(0.5, 0.2, 0.17)
-		elif d.has("flash") or d.has("charge"):
+		elif d.has("flash") or d.has("charge") or d.has("frag") or d.has("smoke"):
 			col = Color(0.28, 0.3, 0.38)
 		elif ge["gear"] == "drop_stick":
 			col = Color(0.2, 0.42, 0.2)

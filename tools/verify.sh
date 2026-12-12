@@ -30,7 +30,7 @@ done
 BP=0; BF=0
 if [ "$1" != "--quick" ]; then
 	BOTS=("bot_kessel_line.gd" "bot_building.gd gen:office:123" "bot_building.gd gen:bar:77" "bot_sabotage.gd site:mast:5 night gate" "bot_sabotage.gd site:transformer:9 shift back"
-  "bot_sabotage.gd site:mast:5 night gate light1" "bot_sabotage_town.gd" "bot_army.gd" "bot_army_fight.gd" "bot_kit.gd")
+  "bot_sabotage.gd site:mast:5 night gate light1" "bot_sabotage_town.gd" "bot_army.gd" "bot_army_fight.gd" "bot_kit.gd" "bot_propaganda.gd")
 	i=0
 	for b in "${BOTS[@]}"; do
 		set -- $b

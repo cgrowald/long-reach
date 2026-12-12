@@ -81,7 +81,7 @@ static func _roll(state: RefCounted, market: String) -> Array:
 		var price := int(round(float(c["price"]) * float(md.get("price_mult", 1.0)) * wob * (1.0 + heat / 100.0)))
 		var o := {"cat": c["id"], "kind": c["kind"], "name": item_name(c["kind"], c["id"]), "qty": int(c.get("qty", 1)),
 			"grade": rng.randi_range(int(grades[0]), int(grades[1])) if c["kind"] == "material" else 0,
-			"price": maxi(1, price), "sold": false, "sting": false, "tell": "", "logged": int(c.get("logged", 0)) if market == "shopnet" else 0}
+			"price": maxi(1, price), "sold": false, "sting": false, "tell": "", "logged": int(c.get("logged", 0)) if market == "shopnet" or c.get("logged_all", false) else 0}
 		out.append(o)
 	if market == "curfew":
 		var names: Array = data().get("stall_names", ["A stall"])

@@ -25,6 +25,7 @@ const IntelMarket := preload("res://v2/sim/intel_market.gd")
 const Town := preload("res://v2/sim/town.gd")
 const Sabotage := preload("res://v2/sim/sabotage.gd")
 const SiteGen := preload("res://v2/sim/site_gen.gd")
+const Propaganda := preload("res://v2/sim/propaganda.gd")
 const Army := preload("res://v2/sim/army.gd")
 
 const WEAPON_SCORE := {"": 0.4, "pipe": 0.4, "pistol": 1.0, "pump_shotgun": 1.4, "bolt_rifle": 1.2, "smg": 1.8, "carbine": 2.2, "bench_rifle": 2.2, "lmg": 3.0, "marksman": 1.8}
@@ -94,6 +95,7 @@ static func list(state: RefCounted) -> Array:
 	var out: Array = []
 	Town.ensure_keys(state)          # M4 V5: every district has its key target, every target a building
 	Sabotage.ensure_sites(state)     # A1: a substation for every district on the front
+	Propaganda.ensure_squares(state) # A4: a square for every district on the front
 	for t in ts(state)["list"]:
 		if not t.has("bldg"):
 			Town.place_target(state, t)
@@ -552,6 +554,16 @@ static func after_hit(state: RefCounted, t: Dictionary, res: Dictionary) -> Arra
 	t["hits"] = int(t.get("hits", 0)) + 1
 	var heat := float(K.get("heat", 1.0)) * Sabotage.heat_mult(state)         # A1: with the mast down, word travels slowly
 	lines.append_array(Army.after_op(state, t, res.get("officers", [])))      # A2: the men who led them
+	if str(t["type"]) == "square":
+		# A4 propaganda: the reel decides what the town gets (v2/sim/propaganda.gd)
+		if outcome == "success" or res.get("mural", false):
+			T["wins"] = int(T.get("wins", 0)) + 1
+		lines.append_array(Propaganda.after_hit(state, t, res))
+		t["know"] = 1
+		lines.append_array(Town.on_hit(state, t, outcome))
+		if heat > 0.0 and outcome != "":
+			Krall.bump(state, heat, "the footage from %s" % t["name"])
+		return lines
 	if K.get("site", false):
 		# A1 sabotage: nothing to carry home; what blew decides what the town gets (v2/sim/sabotage.gd)
 		if outcome == "success":
@@ -659,6 +671,7 @@ static func night(state: RefCounted) -> Array:
 	lines.append_array(_lent_home(state, tomorrow))
 	lines.append_array(Town.night(state))          # M4 V5: walk-ins, reprisals, counterattacks on what you hold
 	lines.append_array(Sabotage.night(state))      # A1: the silence and the dark
+	lines.append_array(Propaganda.night(state))    # A4: the murals that still stand
 	return lines
 
 

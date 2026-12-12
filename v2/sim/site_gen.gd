@@ -32,6 +32,8 @@ static func type_def(type: String) -> Dictionary:
 
 
 static func generate(type: String, p_seed: int) -> Dictionary:
+	if type == "square":
+		return load("res://v2/sim/square_gen.gd").generate(p_seed)          # A4: a town square, not a fenced yard
 	var D := data()
 	var T := type_def(type)
 	if T.is_empty():
@@ -202,7 +204,8 @@ static func _mark_cut(cover: Array, tag: String, p: Vector2, id: String) -> void
 ## One piece somewhere free in an area.
 static func _place(rng: RandomNumberGenerator, cover: Array, kind: String, area: Rect2, keep_out: Array, turn := -1.0) -> void:
 	var sz := {"car": Vector2(4.6, 2.2), "low_wall": Vector2(3.2, 0.6), "barrier": Vector2(2.2, 0.8), "sandbags": Vector2(2.0, 0.9),
-		"cable_drum": Vector2(1.6, 1.1), "crate": Vector2(1.1, 1.1), "barrel": Vector2(0.8, 0.8)}.get(kind, Vector2(1, 1)) as Vector2
+		"cable_drum": Vector2(1.6, 1.1), "crate": Vector2(1.1, 1.1), "barrel": Vector2(0.8, 0.8),
+		"planter": Vector2(1.8, 1.8), "bench": Vector2(2.0, 0.7)}.get(kind, Vector2(1, 1)) as Vector2
 	var tn := turn if turn >= 0.0 else (0.0 if kind in ["car", "barrier", "sandbags"] else rng.randf_range(0.0, 90.0))
 	if is_equal_approx(fmod(tn, 180.0), 90.0):
 		sz = Vector2(sz.y, sz.x)

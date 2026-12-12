@@ -30,6 +30,8 @@ What it runs, in order:
      firing, their NCO down, the fight ends.
    - `bot_kit.gd`: A3 our kit; PASS = frag/smoke counted and spent, smoke blocks sight (not blasts) and clears, SMOKE/FRAG/SUPPRESS
      orders work, a locked door gets shot open by the shotgun.
+   - `bot_propaganda.gd`: A4 the square; PASS = squares on the front, a reel grows Nod and the district, murals stand then get
+     painted over, a save keeps it; in the fight the poster, flag and mural get done, the camera catches a shot, the team gets out.
 
 **PASS means:** smoke 0 errors, every script compiles, every bot prints PASS. Exit code 0.
 

@@ -18,6 +18,16 @@
 			"done_line": "THE MAST IS DOWN",
 			"heat": 3.0
 		},
+		"square": {
+			"name": "Town square",
+			"names": ["LIBERTY SQUARE", "FOUNDERS' SQUARE", "THE MARKET SQUARE", "VICTORY SQUARE"],
+			"brief": "PLACEHOLDER: {name} on {street}. Krall's face on the hoarding, the regime flag on the pole, and a big blank wall everybody walks past. Make it speak.",
+			"w": [24, 28], "d": [16, 19],
+			"objective_text": "Poster, flag, paint the wall. Film it.",
+			"done_line": "THE WALL SPEAKS",
+			"heat": 1.5,
+			"site_kind": "square"
+		},
 		"transformer": {
 			"name": "Substation",
 			"names": ["SUBSTATION {d}", "{d} GRID YARD", "TRANSFORMER YARD {n}"],
@@ -72,6 +82,48 @@
 		"boom_mast": ["She's going over! Out, out, out!", "Mast's down! Move!"],
 		"boom_transformer": ["Lights out! Go, go!", "That's the grid. We're leaving!"],
 		"no_charges": ["We've got nothing left to blow it with!"]
+	},
+	"propaganda": {
+		"_note": "A4 (docs/depth/A4.md): the square op. Times in seconds, points per shot.",
+		"hours": [
+			{"id": "night", "title": "02:00  THE EMPTY SQUARE", "line": "Two constables in the kiosk, a few people who can't sleep. The cars are slow to come. Fewer eyes on the footage.", "daylight": false, "wave_mult": 1.25, "police": 2, "crowd": 4},
+			{"id": "evening", "title": "20:00  THE EVENING CROWD", "line": "The square is full: people out after work, a sergeant on the kiosk. Everybody will see it. Everybody will film it.", "daylight": false, "wave_mult": 1.0, "police": 4, "crowd": 10}
+		],
+		"entries": {
+			"road": {"title": "THE ROAD", "line": "Straight off the road onto the square. Quick, but the cars come the same way."},
+			"side": {"title": "THE SIDE STREET", "line": "Through the alley between the buildings, out by the kiosk. Close to the police, out of sight of the road."}
+		},
+		"jobs": {
+			"poster": {"name": "KRALL'S POSTER", "t": 4.0, "points": 15},
+			"flag": {"name": "THE FLAG", "t": 6.0, "points": 30},
+			"mural": {"name": "THE WALL", "t": 40.0, "per_tech": 4.0, "min": 26.0, "stages": 3, "stage_points": 15, "done_points": 25, "pin": 0.6}
+		},
+		"camera_r": 28.0, "phones_r": 20.0, "phones_min": 2, "phones_mult": 0.5,
+		"officer_points": 20, "ours_down_points": -10, "civ_hurt_points": -35, "crowd_points": 3, "crowd_max": 30, "crowd_r": 14.0,
+		"gather_quiet": 8.0,
+		"heat": 1.5,
+		"followers_per": 3.0,
+		"mood_at": [[30, 1], [60, 2], [100, 3]],
+		"mural_nights": 4, "mural_nights_silent": 6, "mural_mood": 1, "mural_followers": 2,
+		"words": ["PLACEHOLDER: WE ARE STILL HERE", "PLACEHOLDER: HE IS AFRAID OF YOU", "PLACEHOLDER: THE NIGHT IS OURS", "PLACEHOLDER: LOOK UP"],
+		"barks": {
+			"poster": ["His face is coming down!", "Tearing it off. Ugly bastard."],
+			"flag": ["Flag's coming down!", "Pulling their rag. Ours goes up!"],
+			"paint_go": ["On the wall. Keep them off me.", "Painting. Give me forty seconds."],
+			"stage": ["Outline's done!", "Colour's going on!", "Writing the words!"],
+			"mural_done": ["It's done. Look at it.", "The wall speaks! We're out!"],
+			"good_shot": ["Got it! Got all of it!", "That's the shot!", "Rolling, rolling... got it."],
+			"no_paint": ["No paint. The wall stays grey."],
+			"crowd": ["They're coming back to watch!", "People are filming it!"]
+		},
+		"ledger": {
+			"stands": "PLACEHOLDER: The wall on {sq} still speaks. People stop and read it on the way to work.",
+			"painted_over": "PLACEHOLDER: They painted over the wall on {sq} last night. Grey again. Everyone remembers what it said.",
+			"news_poor": "PLACEHOLDER: STATENET: \"VANDALS DEFACE {SQ}. CITIZENS DEMAND ORDER.\"",
+			"news_mid": "PLACEHOLDER: STATENET: \"A handful of criminals in {sq}. The situation is under control.\"",
+			"news_big": "PLACEHOLDER: STATENET says nothing about {sq}. Everybody has seen the footage anyway.",
+			"news_hurt": "PLACEHOLDER: STATENET: \"TERRORISTS FIRE ON THE CROWD IN {SQ}.\" They have the pictures to prove it."
+		}
 	},
 	"effects": {
 		"mast_nights": 4, "mast_partial_nights": 1,

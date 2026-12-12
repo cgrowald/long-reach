@@ -96,6 +96,7 @@
 				{"w": 1, "type": "intel", "tag": "names", "name": "lending_cards_%d", "worth": "Who reads what. The Bureau keeps the same list.", "label": "lending cards"}
 			]},
 		"mast": {"time": "night", "shut": [0, 0], "heat": 3.0, "destroy": false, "crates": [0, 0], "tier": [2, 2], "good_rooms": [], "loot": [], "site": true},
+		"square": {"time": "night", "shut": [0, 0], "heat": 1.5, "destroy": false, "crates": [0, 0], "tier": [1, 2], "good_rooms": [], "loot": [], "site": true},
 		"transformer": {"time": "night", "shut": [0, 0], "heat": 2.0, "destroy": false, "crates": [0, 0], "tier": [1, 2], "good_rooms": [], "loot": [], "site": true},
 		"kessel": {"time": "night", "shut": [0, 0], "heat": 2.0, "destroy": false, "crates": [0, 0], "tier": [1, 1], "good_rooms": [], "loot": []}
 	},

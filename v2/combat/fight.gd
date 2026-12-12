@@ -29,6 +29,7 @@ const Grenades := preload("res://v2/combat/grenades.gd")
 const Kit := preload("res://v2/combat/kit.gd")
 const Army := preload("res://v2/sim/army.gd")
 const Sabotage := preload("res://v2/combat/sabotage.gd")
+const Propaganda := preload("res://v2/combat/propaganda.gd")
 const DEPLOY_R := 7.0
 
 const SHOUTS := [
@@ -173,8 +174,9 @@ func _ready() -> void:
 	squads = EnemySquads.new()
 	squads.setup(self, nades)
 	squads.said.connect(_event)
-	if str(data.get("objective", {}).get("kind", "")) == "sabotage":
-		sab = Sabotage.new()
+	var okind := str(data.get("objective", {}).get("kind", ""))
+	if okind == "sabotage" or okind == "propaganda":
+		sab = Sabotage.new() if okind == "sabotage" else Propaganda.new()          # A4: the square op extends A1's
 		sab.setup(self)
 		sab.said.connect(_event)
 	if set_up:
@@ -1306,6 +1308,14 @@ func _draw_report() -> void:
 		for l in squads.summary().slice(0, 4):          # A2: who they were and who led them
 			Pal.text(hud, Vector2(r.position.x + 18, y), str(l), 8, UI_DIM, HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 30)
 			y += 10
+	if sab and sab.get("reel") != null:
+		Pal.text(hud, Vector2(r.position.x + 10, y), "THE REEL: %d points" % int(sab.score), 8, UI_AMBER)
+		y += 10
+		var big: Array = (sab.reel as Array).duplicate()
+		big.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return absi(int(a["points"])) > absi(int(b["points"])))
+		for s in big.slice(0, 7):          # A4: the shots that mattered most
+			Pal.text(hud, Vector2(r.position.x + 18, y), "%+d  %s  (%s)" % [int(s["points"]), str(s["what"]), {"camera": "our camera", "phones": "the crowd's phones", "lost": "nobody filmed it"}.get(str(s["how"]), "")], 8, UI_DIM, HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 30)
+			y += 10
 	if kit:
 		for l in kit.summary():         # A3: what we threw
 			Pal.text(hud, Vector2(r.position.x + 18, y), str(l), 8, UI_DIM, HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 30)
@@ -1457,10 +1467,12 @@ func _return_home() -> void:
 		var start_meds := int(a.st["meds"])
 		results.append({"id": a.id, "state": a.state,
 			"used": {"mags": used_mags, "meds": maxi(0, start_meds - a.meds), "flash": maxi(0, int(a.st["flash"]) - a.flashes), "charges": maxi(0, int(a.st["charges"]) - a.charges),
-				"frags": maxi(0, int(a.st["frags"]) - a.frags), "smokes": maxi(0, int(a.st["smokes"]) - a.smokes)}})
+				"frags": maxi(0, int(a.st["frags"]) - a.frags), "smokes": maxi(0, int(a.st["smokes"]) - a.smokes),
+				"paints": maxi(0, int(a.st["paints"]) - a.paints)}})
 		if op:
 			results[-1].merge(op.fighter_result(a))
 	var loot: Array = []
+	var extra_loot: Array = []
 	var loot_map := {"smg": "guard_smg", "carbine": "bureau_carbine", "pistol": "service_pistol", "lmg": "section_mg"}
 	for a in squad:
 		# a guard's gun taken mid-fight comes home in their hands, whatever the outcome
@@ -1473,16 +1485,20 @@ func _return_home() -> void:
 			var left := int(e.get_meta("def").get("grenades", 0)) - int(e.get_meta("thrown", 0))
 			if left > 0:
 				st.supplies["frag"] = int(st.supplies.get("frag", 0)) + left        # A3: a grenadier's unthrown frags
+				extra_loot.append("%d frag grenade%s" % [left, "" if left == 1 else "s"])
 			var wid: String = (e.get_meta("def") as Dictionary).get("gear", {}).get("weapon", "")
 			if loot_map.has(wid):
 				loot.append(loot_map[wid])
 				if wid == "lmg":
 					st.supplies["belt"] = int(st.supplies.get("belt", 0)) + 1          # A3: the gun comes with its belt
+					extra_loot.append("an ammo belt")
 				elif wid != "pistol":
 					st.supplies["mag_30"] = int(st.supplies.get("mag_30", 0)) + 1
 				else:
 					st.supplies["mag_pistol"] = int(st.supplies.get("mag_pistol", 0)) + 1
 	var notes := Loadout.apply_op(st, results, loot)
+	for x in extra_loot:
+		notes.append("Looted: %s" % x)
 	if op:
 		notes.append_array(op.results(outcome))
 	if not target.is_empty():
@@ -1607,6 +1623,8 @@ func _leave_headline() -> String:
 		"everyone":
 			return "GOT EVERYONE OUT" + ("" if sq.have_objective else "  (job not done)")
 		_:
+			if sab and sab.has_method("headline"):
+				return sab.headline() + ("" if outcome == "success" else "  (and we got out)")
 			if sab:
 				return (str(data.get("objective", {}).get("done_line", "IT'S DOWN")) if sab.blown >= sab.need else ("ONLY DAMAGED" if sab.blown > 0 else "NOTHING WENT OFF")) + ("" if outcome == "success" else "  (and we got out)")
 			if sq.vip_outcome != "":

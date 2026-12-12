@@ -82,6 +82,11 @@ func _build() -> void:
 		if game.has_meta("fight_plan"):
 			game.remove_meta("fight_plan")
 		game.goto("res://v2/combat/plan_screen.tscn"), game))
+	v.add_child(Kit.button("Combat: propaganda (the square)", func() -> void:
+		game.set_meta("fight_level", "site:square:%d" % (randi() % 100000))
+		if game.has_meta("fight_plan"):
+			game.remove_meta("fight_plan")
+		game.goto("res://v2/combat/plan_screen.tscn"), game))
 	v.add_child(Kit.button("Combat: Kessel Road vs an army section", func() -> void:
 		game.set_meta("fight_level", "combat/kessel_road")
 		game.set_meta("fight_squad", "army_section")

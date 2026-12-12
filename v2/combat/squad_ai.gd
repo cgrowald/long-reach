@@ -429,7 +429,7 @@ func _opener(how: String):
 
 func _shotgunner(stack: Array):
 	for f in stack:
-		if f.alive() and str(f.st.get("wid", "")) == "pump_shotgun" and f.mag_rounds + f.mags > 0:
+		if f.alive() and str(f.st.get("wid", "")) == "pump_shotgun" and f.mag_rounds > 0:
 			return f
 	return null
 
@@ -694,7 +694,8 @@ func _tick_breach(delta: float) -> void:
 		if how == "shotgun" and _shotgunner([b]) == null:
 			how = "kick"
 			task["how"] = "kick"
-		if how == "kick" and d["locked"] and float(task["t"]) < 0.05:
+		if how == "kick" and d["locked"] and not task.get("sg_checked", false):
+			task["sg_checked"] = true
 			# locked and a shotgun in the stack: shoot the lock instead of kicking it three times (A3)
 			var sg = _shotgunner((task.get("stack", []) as Array) if not (task.get("stack", []) as Array).is_empty() else alive_fighters())
 			if sg != null:
