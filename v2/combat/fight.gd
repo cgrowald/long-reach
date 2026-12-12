@@ -377,7 +377,7 @@ func _wire(a: Node3D) -> void:
 				for k in feeds.size():
 					if feeds[k]["kind"] == "helmet" and feeds[k]["actor"] == who and not pip_pinned:
 						main_i = k
-				pip_until = t_op + 4.0
+				pip_until = t_real + 4.0
 			who.bark("hit", {}, not info["blocked"])
 			if line:
 				line.on_hit(who, info.get("from"))
@@ -737,7 +737,7 @@ func _input(e: InputEvent) -> void:
 		elif e is InputEventKey and e.pressed and e.keycode == KEY_ESCAPE:
 			_leave()
 		return
-	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and _hud_click(view.ui.get_local_mouse_position()):
+	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and _hud_free() and _hud_click(view.ui.get_local_mouse_position()):
 		get_viewport().set_input_as_handled()
 		return
 	if _line_input(e):
@@ -755,7 +755,7 @@ func _input(e: InputEvent) -> void:
 		if board and board.visible and Rect2(board.position, board.size).has_point(view.ui.get_local_mouse_position()) and not wheel_open:
 			return          # the ops board handles its own clicks
 		var mp := view.ui.get_local_mouse_position() as Vector2
-		if e.button_index == MOUSE_BUTTON_RIGHT and e.pressed and orders and _ov_img().has_point(mp):
+		if e.button_index == MOUSE_BUTTON_RIGHT and e.pressed and orders and _ov_img().has_point(mp) and not (pip_shown() and _main_img().has_point(mp)):
 			pending = -1
 			orders.open_menu(mp)          # orders on the overview (C2); the shout wheel stays on the helmet feed
 			get_viewport().set_input_as_handled()
@@ -777,7 +777,7 @@ func _input(e: InputEvent) -> void:
 		elif (e.button_index == MOUSE_BUTTON_WHEEL_UP or e.button_index == MOUSE_BUTTON_WHEEL_DOWN) and e.pressed and overview and _ov_img().has_point(mp):
 			overview.zoom(1.0 if e.button_index == MOUSE_BUTTON_WHEEL_UP else -1.0)
 			get_viewport().set_input_as_handled()
-		elif e.button_index == MOUSE_BUTTON_LEFT and e.pressed and pending < 0 and overview and _ov_img().has_point(mp):
+		elif e.button_index == MOUSE_BUTTON_LEFT and e.pressed and pending < 0 and overview and _ov_img().has_point(mp) and not (pip_shown() and _main_img().has_point(mp)):
 			if e.double_click:
 				overview.reset()
 			else:
@@ -879,10 +879,12 @@ func _input(e: InputEvent) -> void:
 			if pending >= 0 or wheel_open:
 				pending = -1
 				wheel_open = false
-			elif t_op - _esc_t < 2.0 or paused:
+			elif orders and not orders.menu.is_empty():
+				orders.menu.clear()            # Esc closes the orders menu first
+			elif t_real - _esc_t < 2.0 or (paused and not beats):   # beats sit paused all plan long: always ask twice
 				_leave()
 			else:
-				_esc_t = t_op
+				_esc_t = t_real
 				_event("Esc again to abort the op")
 		else:
 			return
@@ -985,7 +987,7 @@ func _map_rect() -> Rect2:
 
 
 func pip_shown() -> bool:
-	return pip_pinned or pip_until > t_op
+	return pip_pinned or pip_until > t_real
 
 
 ## The roster: one card per fighter along the bottom middle.
@@ -1268,16 +1270,18 @@ func _draw_card(i: int, a, mp: Vector2) -> void:
 		hud.draw_rect(rr, Color(UI_RED, 0.35 * pop))
 	hud.draw_rect(Rect2(rr.position, Vector2(rr.size.x, 2)), col if a.state != "dead" else UI_DIM)
 	hud.draw_rect(rr, UI_AMBER if sel else (Color(UI_LINE, 0.6) if hover else Color(UI_LINE, 0.25)), false, 1.5 if sel else 1.0)
-	var fr := Rect2(rr.position + Vector2(3, 5), Vector2(28, 30))
-	Face.draw(hud, fr, str(a.get_meta("face", a.fighter_name)), str(a.get_meta("head", "helmet")), a.state == "dead")
+	var narrow := rr.size.x < 96.0           # small windows / big squads: drop the face, keep name, bars, ammo
+	var fr := Rect2(rr.position + Vector2(3, 5), Vector2(0 if narrow else 28, 30))
+	if not narrow:
+		Face.draw(hud, fr, str(a.get_meta("face", a.fighter_name)), str(a.get_meta("head", "helmet")), a.state == "dead")
 	hud.draw_rect(Rect2(fr.position + Vector2(-1, -1), Vector2(10, 9)), Color(UI_BG, 0.9))
 	Pal.text(hud, fr.position + Vector2(1, -1), str(i + 1), 7, col)
-	var x := fr.end.x + 4
-	Pal.text(hud, Vector2(x, rr.position.y + 4), _first(a).to_upper(), 9, UI_TEXT if a.state != "dead" else UI_DIM)
+	var x := fr.end.x + (12.0 if narrow else 4.0)
+	Pal.text(hud, Vector2(x, rr.position.y + 4), _first(a).to_upper(), 9, UI_TEXT if a.state != "dead" else UI_DIM, HORIZONTAL_ALIGNMENT_LEFT, rr.end.x - x - 2)
 	var sw: Array = _state_word(a)
 	Pal.text(hud, Vector2(x, rr.position.y + 16), sw[0], 7, sw[1], HORIZONTAL_ALIGNMENT_LEFT, rr.end.x - x - 4)
 	if a.state != "dead":
-		var bw := rr.end.x - x - 30
+		var bw := maxf(0.0, rr.end.x - x - 30)
 		hud.draw_rect(Rect2(x, rr.end.y - 9, bw, 3), Color(UI_LINE, 0.15))
 		hud.draw_rect(Rect2(x, rr.end.y - 9, bw * clampf(a.hp / 100.0, 0, 1), 3), UI_GREEN if a.wounds == 0 else UI_RED)
 		hud.draw_rect(Rect2(x, rr.end.y - 5, bw, 2), Color(UI_LINE, 0.15))
@@ -2209,6 +2213,17 @@ func _start_beat() -> void:
 
 
 ## The face-lift's buttons over the world (cards, GO, camera chips): handled before anything on the map.
+## The bottom cards, GO and the PiP take clicks only when no menu, leave card, board or wheel is open.
+func _hud_free() -> bool:
+	if leave and leave.is_open():
+		return false
+	if orders and not orders.menu.is_empty():
+		return false
+	if wheel_open or (board and board.visible):
+		return false
+	return true
+
+
 func _hud_click(mp: Vector2) -> bool:
 	if phase == "op" and _go_rect().has_point(mp):
 		if beats:
@@ -2226,7 +2241,7 @@ func _hud_click(mp: Vector2) -> bool:
 			for k in feeds.size():
 				if feeds[k]["kind"] == "helmet" and feeds[k]["actor"] == a:
 					main_i = k
-			pip_until = t_op + 5.0
+			pip_until = t_real + 5.0
 			if game:
 				game.sfx.play("switch_002", 1.0 + i * 0.05, -10.0)
 			return true
@@ -2237,7 +2252,8 @@ func _hud_click(mp: Vector2) -> bool:
 				main_i = cams[j]
 				pip_pinned = true
 				return true
-		if pip_shown() and _map_rect().has_point(mp):
+		var pip_head := Rect2(_map_rect().position, Vector2(_map_rect().size.x, 14))
+		if pip_shown() and pip_head.has_point(mp) and pending < 0:     # the title strip pins it; the picture itself is for looking     # a waiting shout aims on the PiP instead
 			pip_pinned = not pip_pinned
 			if not pip_pinned:
 				pip_until = -1.0

@@ -25,9 +25,9 @@ func _ready() -> void:
 	view = PixelView.new()
 	add_child(view)
 	world = GarageWorld.new()
+	world.title_mode = true          # before setup: the title keeps its warm fog (the diorama look is for the garage)
 	view.vp.add_child(world)
 	world.setup()
-	world.title_mode = true
 	world.base_fov = 62.0
 	_build()
 

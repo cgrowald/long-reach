@@ -188,8 +188,9 @@ func _diorama_input(event: InputEvent) -> void:
 	elif event is InputEventKey and event.pressed and not event.echo:
 		if event.physical_keycode == KEY_Q:
 			world.turn_view(-1)
-		elif event.physical_keycode == KEY_E and world.hovered == "":
-			world.turn_view(1)
+		elif event.physical_keycode == KEY_E:
+			world.turn_view(1)               # E turns, as in fights; a click uses
+			get_viewport().set_input_as_handled()
 
 
 func _mouse_3d() -> Vector2:
@@ -271,7 +272,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("v2_back") and screen:
 		_back()
 	elif screen == null and event is InputEventKey and event.pressed and not event.echo:
-		if event.physical_keycode == KEY_E and _walking():
+		if event.physical_keycode == KEY_E and _walking() and not world.diorama:
 			use()
 		elif event.physical_keycode == KEY_P and game.state.flags.has("prisoner"):
 			open_station("prisoner")

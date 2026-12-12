@@ -1,6 +1,7 @@
 extends RefCounted
 ## Face-lift F1: put the outline post-process (outline.gdshader) on a camera. One call per camera.
 
+const LAYER := 1 << 18
 const SHADER := preload("res://v2/world/outline.gdshader")
 
 
@@ -18,5 +19,7 @@ static func attach(cam: Camera3D, strength := 0.85) -> MeshInstance3D:
 	q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	q.position = Vector3(0, 0, -0.2)
 	q.name = "Outline"
+	q.layers = LAYER                     # its own layer: other cameras in the same world don't run the pass
+	cam.cull_mask |= LAYER
 	cam.add_child(q)
 	return q

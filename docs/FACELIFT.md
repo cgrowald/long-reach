@@ -131,3 +131,10 @@ articles (shake, flashes, floating text). The rules we use:
   the garage's dither pass (render_priority 10), which repaints the screen.
 - **Gear cage:** its 3D stage moved from sepia to the night palette (cool walls and floor, a warm bulb
   still over the fighter) and got the ink outlines.
+- **Review fixes (2026-12-12):** Esc during the plan pause no longer abandons the op (always twice, and Esc
+  closes the orders menu first); the cards / GO / PiP take no clicks while a menu, the leave card, the board or
+  the wheel is open; right-click on the PiP opens the shout wheel again, its picture takes a dragged LOOK and
+  a waiting shout's target, its title strip pins it; the PiP timer runs on real time; narrow cards drop the
+  face instead of overflowing; in the garage E only turns (click uses); the outline pass has its own render
+  layer so helmet cams and CCTV don't run it; the title keeps its warm fogged look (title_mode set before
+  setup). Still open: beats are on for any non-headless run, so windowed scripts must press GO themselves.
