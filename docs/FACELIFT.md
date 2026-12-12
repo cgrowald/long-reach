@@ -125,3 +125,7 @@ articles (shake, flashes, floating text). The rules we use:
   the garage. The line's red GAP ring is thinner; the key hints hide during set-up.
 - **Juice on every button:** Kit buttons grow a touch and warm on hover and dip when pressed (a 0.12 s
   tween). The day-job cards draw a copper line picture of the work until the real photos exist.
+- **Ink outlines:** v2/world/outline.gdshader (+ outline.gd attach helper) is a full-screen edge pass on the
+  depth and normal buffers; dark ink round every shape in fights (overview camera) and the garage. Note for
+  later: a full-screen spatial quad needs POSITION z = 1.0 (Godot's reversed depth), and it must draw after
+  the garage's dither pass (render_priority 10), which repaints the screen.

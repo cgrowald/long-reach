@@ -14,6 +14,7 @@ const KindLook := preload("res://v2/world/kind_look.gd")
 const GarageBoards := preload("res://v2/world/garage_boards.gd")
 const Footsteps := preload("res://v2/world/footsteps.gd")
 const GLB := "res://art/garage_v3.glb"
+const Outline := preload("res://v2/world/outline.gd")
 const DITHER := preload("res://v2/world/dither.gdshader")
 
 const EYE := 1.62                # eye height (m)
@@ -227,6 +228,8 @@ func _post_quad() -> void:
 	q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	q.position = Vector3(0, 0, -0.5)
 	camera.add_child(q)
+	if diorama:
+		Outline.attach(camera, 0.7)      # face-lift: ink lines round every shape
 
 
 func set_flash(x: float) -> void:

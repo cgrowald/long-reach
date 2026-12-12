@@ -8,6 +8,8 @@ extends Node
 const Level := preload("res://v2/combat/level.gd")
 const Pal := preload("res://v2/ui/pal.gd")
 
+const Outline := preload("res://v2/world/outline.gd")
+
 var fight: Node
 var vp: SubViewport
 var cam: Camera3D
@@ -45,6 +47,7 @@ func setup(p_fight: Node) -> void:
 	cam.cull_mask = 1 | Level.LAYER_CUT | Level.LAYER_SEEN
 	vp.add_child(cam)
 	cam.current = true
+	Outline.attach(cam)                  # face-lift: ink lines round every shape
 	cam.environment = _env()
 	var b: Rect2 = fight.level._bounds()
 	_fit_focus = Vector3(b.get_center().x, 0.0, b.get_center().y)
@@ -122,7 +125,7 @@ func _follow(delta: float) -> void:
 		r = maxf(r, Vector2(p.x - c.x, p.z - c.z).length())
 	var k := 1.0 - exp(-2.2 * delta)
 	focus = focus.lerp(Vector3(c.x, 0.0, c.z), k)
-	dist = lerpf(dist, clampf(r * 2.1 + 13.0, 15.0, 48.0), k)
+	dist = lerpf(dist, clampf(r * 2.1 + 15.0, 18.0, 48.0), k)
 
 
 func pan(delta_px: Vector2, img_size: Vector2) -> void:
