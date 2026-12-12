@@ -7,7 +7,9 @@ extends Control
 
 const Kit := preload("res://v2/ui/kit.gd")
 
-const UI_SCALE := 2.5     # one UI unit = 2.5 window pixels (text about 22 px tall at the usual size 9)
+const UI_SCALE := 2.5
+const SHARP := true        # face-lift 2026-12-12 (docs/FACELIFT.md): the world at full resolution, anti-aliased; no pixel filter
+const MSAA := Viewport.MSAA_4X     # one UI unit = 2.5 window pixels (text about 22 px tall at the usual size 9)
 
 var vp: SubViewport
 var ui: Control
@@ -20,13 +22,14 @@ func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_world_box = SubViewportContainer.new()
 	_world_box.stretch = true
-	_world_box.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_world_box.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR if SHARP else CanvasItem.TEXTURE_FILTER_NEAREST
 	_world_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_world_box)
 	vp = SubViewport.new()
 	vp.own_world_3d = true
 	vp.canvas_item_default_texture_filter = Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_NEAREST
-	vp.msaa_3d = Viewport.MSAA_DISABLED
+	vp.msaa_3d = MSAA if SHARP else Viewport.MSAA_DISABLED
+	vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if SHARP else Viewport.SCREEN_SPACE_AA_DISABLED
 	vp.gui_disable_input = true
 	_world_box.add_child(vp)
 
@@ -62,7 +65,7 @@ func _ready() -> void:
 
 func _apply() -> void:
 	var g := get_node_or_null("/root/Game")
-	_world_box.stretch_shrink = int(g.settings.get_v("pixel")) if g else 3
+	_world_box.stretch_shrink = 1 if SHARP else (int(g.settings.get_v("pixel")) if g else 3)
 	_fit()
 
 

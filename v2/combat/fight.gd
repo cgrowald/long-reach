@@ -48,7 +48,7 @@ const SHOUTS := [
 	{"id": "smoke", "label": "SMOKE", "needs": "point", "say": "Smoke there!"},
 	{"id": "suppress", "label": "SUPPRESS", "needs": "point", "say": "Suppress! Keep him down!"},
 ]
-const NAME_COL := [Color(0.95, 0.8, 0.45), Color(0.6, 0.85, 1.0), Color(1.0, 0.55, 0.55), Color(0.7, 1.0, 0.6)]
+const NAME_COL := [Color(0.93, 0.74, 0.42), Color(0.58, 0.78, 0.88), Color(0.86, 0.6, 0.72), Color(0.7, 0.86, 0.6)]
 
 var game: Node
 var data: Dictionary
@@ -107,6 +107,21 @@ var squads = null                 # A2: their squads (v2/combat/enemy_squads.gd)
 var nades = null                  # A2: grenades in the air and on the ground (v2/combat/grenades.gd)
 var kit = null                    # A3: our frags, smoke, SUPPRESS (v2/combat/kit.gd)
 var _exfil_wait := 0.0
+# the face-lift (docs/FACELIFT.md): fights in beats, the picture-in-picture, feedback
+const BEAT := 4.0                 # one beat: the world runs this long, then freezes for your next plan
+var beats := true                 # off in headless runs (the bots drive real time)
+var beat_n := 1
+var beat_t := 0.0
+var beat_notes := {}              # fighter -> what happened to them last beat
+var beat_start := {}
+var t_real := 0.0                 # wall time (UI animation runs while paused)
+var go_pressed := -9.0
+var pip_pinned := false
+var pip_until := -1.0
+var floaters: Array = []
+var flash_t := -9.0
+var flash_col := Color.WHITE
+var card_hit := {}
 var rescue = null                 # A5: people of ours in their cells (v2/combat/rescue_op.gd)
 var sab = null                    # A1: a sabotage op (v2/combat/sabotage.gd): charges, the fuse, their waves
 var mark_mode := false            # the next click on the overview puts the mark down
@@ -159,6 +174,12 @@ func _ready() -> void:
 		en.noise(at, 14.0)          # A8: breaking glass: everyone near hears it
 		if civ:
 			civ.noise(at, 10.0))
+	level.boomed.connect(func(at: Vector3, energy: float) -> void:
+		if overview:
+			overview.shake = minf(1.0, overview.shake + clampf(energy / 30.0, 0.2, 0.9))
+		_flash(Color(1.0, 0.9, 0.75))
+		_floater(at, "BOOM" if energy >= 20.0 else "BANG", UI_AMBER, true))
+	beats = DisplayServer.get_name() != "headless"          # the bots drive real time; a person plays in beats
 	sq = SquadAI.new()
 	var sp: Array = data["start"]["pos"]
 	sq.setup(squad, enemies, level, en, Vector3(sp[0], 0, sp[1]))
@@ -193,6 +214,8 @@ func _ready() -> void:
 	if set_up:
 		phase = "deploy"              # an open place: set your people up first (V6-2)
 		paused = true
+	elif beats:
+		paused = true                 # face-lift: every fight starts frozen on your first plan
 	sq.log_line.connect(func(t: String) -> void:
 		_event(t)
 		if t.begins_with("YOU overruled"):
@@ -208,6 +231,7 @@ func _ready() -> void:
 	hud = Control.new()
 	hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hud.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR          # face-lift: the 3D views scale smoothly
 	view.ui.add_child(hud)
 	hud.draw.connect(_draw_hud)
 	if op:
@@ -344,7 +368,16 @@ func spawn_enemy(d: Dictionary) -> Node3D:
 func _wire(a: Node3D) -> void:
 	a.said.connect(_on_said)
 	a.hit_taken.connect(func(who, info: Dictionary) -> void:
+		if who.team == "us" or (overview and overview.seen(who)):
+			_floater(who.global_position, "BLOCKED" if info.get("blocked", false) else "HIT", UI_DIM if info.get("blocked", false) else (UI_RED if who.team == "us" else UI_AMBER))
 		if who.team == "us":
+			card_hit[who] = t_real
+			if not info.get("blocked", false):
+				_flash(UI_RED)
+				for k in feeds.size():
+					if feeds[k]["kind"] == "helmet" and feeds[k]["actor"] == who and not pip_pinned:
+						main_i = k
+				pip_until = t_op + 4.0
 			who.bark("hit", {}, not info["blocked"])
 			if line:
 				line.on_hit(who, info.get("from"))
@@ -353,6 +386,10 @@ func _wire(a: Node3D) -> void:
 		else:
 			en.shaken(who, 0.35))
 	a.went_down.connect(func(who) -> void:
+		_floater(who.global_position, "DOWN", UI_RED if who.team == "us" else UI_AMBER, true)
+		var by = who.get_meta("hit_by", null)
+		if by != null and is_instance_valid(by) and by.team != who.team:
+			by.set_meta("downs", int(by.get_meta("downs", 0)) + 1)
 		if who.team == "us":
 			if line:
 				line.on_down(who)
@@ -403,8 +440,7 @@ func _cameras() -> void:
 	main_vp.size = Vector2i(350, 165)
 	main_vp.world_3d = view.vp.find_world_3d()
 	main_vp.audio_listener_enable_3d = true
-	main_vp.canvas_item_default_texture_filter = Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_NEAREST
-	main_vp.msaa_3d = Viewport.MSAA_DISABLED
+	main_vp.msaa_3d = Viewport.MSAA_4X
 	add_child(main_vp)
 	main_vp.add_child(main_cam)
 	main_cam.keep_aspect = Camera3D.KEEP_WIDTH
@@ -479,6 +515,14 @@ func _main_actor():
 # ------------------------------------------------------------------ the loop
 
 func _process(delta: float) -> void:
+	t_real += delta
+	for f in floaters:
+		f["t"] = float(f["t"]) + delta
+	floaters = floaters.filter(func(f: Dictionary) -> bool: return float(f["t"]) < 1.4)
+	if phase == "op" and beats and not paused:
+		beat_t += delta
+		if beat_t >= BEAT:
+			_end_beat()
 	for a in squad + enemies + civilians:
 		a.set_process(not paused)
 	if not paused and phase == "op":
@@ -693,6 +737,9 @@ func _input(e: InputEvent) -> void:
 		elif e is InputEventKey and e.pressed and e.keycode == KEY_ESCAPE:
 			_leave()
 		return
+	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and _hud_click(view.ui.get_local_mouse_position()):
+		get_viewport().set_input_as_handled()
+		return
 	if _line_input(e):
 		get_viewport().set_input_as_handled()
 		return
@@ -800,11 +847,21 @@ func _input(e: InputEvent) -> void:
 		elif k == KEY_0 or k == KEY_QUOTELEFT:
 			recipients.clear()
 		elif k == KEY_TAB:
-			main_i = (main_i + 1) % feeds.size()
+			if not pip_shown():
+				pip_pinned = true
+			else:
+				main_i = (main_i + 1) % feeds.size()
+				pip_pinned = true
 		elif k == KEY_SPACE or k == KEY_P:
-			paused = not paused
-			if not paused and orders:
-				orders.flush_plans()          # the plan pause: every planned move goes at once
+			if beats and phase == "op":
+				if paused:
+					_start_beat()          # GO: the world runs one beat
+				else:
+					_end_beat()            # stop now and plan
+			else:
+				paused = not paused
+				if not paused and orders:
+					orders.flush_plans()          # the plan pause: every planned move goes at once
 		elif k == KEY_B:
 			if not sq.objection.is_empty():
 				orders.their_way()
@@ -878,59 +935,83 @@ func _clock(t: float) -> String:
 # User 2026-11-22: the "UPRISING / FIELD LINK" sheet: one big helmet cam, the map as paper recon,
 # a squad list, a strip of feeds; every fighter has a face, and when their cam dies the face stays.
 
-const UI_BG := Color(0.07, 0.085, 0.085)
-const UI_PANEL := Color(0.1, 0.12, 0.12)
-const UI_LINE := Color(0.72, 0.68, 0.56)
-const UI_TEXT := Color(0.9, 0.87, 0.78)
-const UI_DIM := Color(0.6, 0.58, 0.52)
-const UI_AMBER := Color(0.95, 0.72, 0.3)
-const UI_TEAL := Color(0.45, 0.72, 0.7)
-const UI_RED := Color(0.9, 0.3, 0.22)
+## The face-lift's five colours (docs/FACELIFT.md): night petrol, ivory, copper (ours, anything you can click),
+## signal red (them, danger), a muted green only for "done / fine".
+const INK := Color(0.12, 0.13, 0.14)
+const INK_DIM := Color(0.36, 0.36, 0.34)
+const INK_HEAD := Color(0.62, 0.33, 0.12)
+const UI_BG := Pal.NIGHT
+const UI_PANEL := Color(Pal.NIGHT, 0.9)
+const UI_LINE := Pal.IVORY
+const UI_TEXT := Pal.IVORY
+const UI_DIM := Pal.IVORY_DIM
+const UI_AMBER := Pal.COPPER
+const UI_TEAL := Pal.OK
+const UI_GREEN := Pal.OK
+const UI_RED := Pal.SIGNAL
 const CAM_ROW := 15.0
 const Face := preload("res://v2/ui/face.gd")
 
 
 func _top_rect() -> Rect2:
-	return Rect2(4, 3, hud.size.x - 8, 24)
+	return Rect2(0, 0, hud.size.x, 22)
 
 
+## Face-lift (docs/FACELIFT.md): the 3D view is the whole screen; everything else floats over it.
 func _main_rect() -> Rect2:
-	var w := floorf((hud.size.x - 12) * 0.68)
-	return Rect2(4, 31, w, hud.size.y - 31 - 21)
+	return Rect2(Vector2.ZERO, hud.size)
 
 
-## The pinned helmet feed (beside the overview, where the ops map used to be).
+## The helmet / CCTV picture-in-picture (top right), shown on events or when pinned (Tab).
 func _main_img() -> Rect2:
 	var m := _map_rect()
-	return Rect2(m.position + Vector2(1, 27), m.size - Vector2(2, 28))
+	return Rect2(m.position + Vector2(2, 14), m.size - Vector2(4, 16))
 
 
-## The overview image (the big panel).
+## The overview image: the whole screen.
 func _ov_img() -> Rect2:
-	var m := _main_rect()
-	return Rect2(m.position + Vector2(1, 15), m.size - Vector2(2, 16))
+	return Rect2(Vector2.ZERO, hud.size)
 
 
 func _side_x() -> float:
-	return _main_rect().end.x + 4
+	return _map_rect().position.x
 
 
 func _map_rect() -> Rect2:
-	var x := _side_x()
-	return Rect2(x, 31, hud.size.x - 4 - x, floorf(_main_rect().size.y * 0.46))
+	var pw := clampf(hud.size.x * 0.24, 120.0, 190.0)
+	return Rect2(hud.size.x - pw - 6, 28, pw, pw * 0.62 + 16)
+
+
+func pip_shown() -> bool:
+	return pip_pinned or pip_until > t_op
+
+
+## The roster: one card per fighter along the bottom middle.
+const CARD_W := 112.0
+const CARD_H := 40.0
+
+
+func _card_w() -> float:
+	var n := maxi(1, squad.size())
+	var avail := hud.size.x - 104 - 18
+	return minf(CARD_W, (avail - (n - 1) * 4.0) / n)
 
 
 func _squad_rect() -> Rect2:
-	var mr := _map_rect()
-	return Rect2(mr.position.x, mr.end.y + 4, mr.size.x, _main_rect().end.y - mr.end.y - 4)
+	var n := maxi(1, squad.size())
+	var tw := n * _card_w() + (n - 1) * 4.0
+	var avail := hud.size.x - 104 - 18
+	return Rect2(floorf(6 + (avail - tw) * 0.5), hud.size.y - CARD_H - 6, tw, CARD_H)
 
 
 func _squad_row(i: int) -> Rect2:
 	var r := _squad_rect()
-	var n := _cctv_feeds().size()
-	var cam_block := 0.0 if n == 0 else 16.0 + n * CAM_ROW
-	var h := minf(26.0, (r.size.y - 40 - cam_block) / maxf(1, squad.size()) - 2)
-	return Rect2(r.position.x + 3, r.position.y + 15 + i * (h + 2), r.size.x - 6, h)
+	return Rect2(r.position.x + i * (_card_w() + 4.0), r.position.y, _card_w(), CARD_H)
+
+
+## The big button at the bottom right: GO in a plan, the beat's progress while it plays.
+func _go_rect() -> Rect2:
+	return Rect2(hud.size.x - 104, hud.size.y - CARD_H - 6, 98, CARD_H)
 
 
 ## Feed indexes of the CCTV cameras (EYES), listed under the squad.
@@ -943,14 +1024,12 @@ func _cctv_feeds() -> Array:
 
 
 func _cam_header_y() -> float:
-	if squad.is_empty():
-		return _squad_rect().position.y + 15
-	return _squad_row(squad.size() - 1).end.y + 4
+	return _map_rect().end.y + 4 if pip_shown() else 28.0
 
 
 func _cam_row(j: int) -> Rect2:
-	var r := _squad_rect()
-	return Rect2(r.position.x + 3, _cam_header_y() + 13 + j * CAM_ROW, r.size.x - 6, CAM_ROW - 2)
+	var m := _map_rect()
+	return Rect2(m.position.x, _cam_header_y() + j * (CAM_ROW + 2), m.size.x, CAM_ROW)
 
 
 ## Mouse (UI units) -> the main feed's viewport pixels, or (-1,-1) if off the feed.
@@ -971,7 +1050,7 @@ func _fit_main_vp() -> void:
 		return
 	var px := 3.0
 	if game:
-		px = float(game.settings.get_v("pixel"))
+		px = 1.0 if PixelView.SHARP else float(game.settings.get_v("pixel"))
 	var want := Vector2i((_main_img().size * PixelView.UI_SCALE / px).round())
 	if want.x > 8 and want.y > 8 and main_vp.size != want:
 		main_vp.size = want
@@ -1035,68 +1114,70 @@ func _state_word(a) -> Array:
 
 func _panel(r: Rect2, title := "", hot := false) -> void:
 	hud.draw_rect(r, UI_PANEL)
-	hud.draw_rect(r, UI_AMBER if hot else UI_LINE, false, 2.0 if hot else 1.0)
+	hud.draw_rect(r, UI_AMBER if hot else Color(UI_LINE, 0.35), false, 1.5 if hot else 1.0)
 	if title != "":
 		Pal.text(hud, r.position + Vector2(5, 2), title, 9, UI_TEXT)
-		hud.draw_line(r.position + Vector2(3, 13.5), Vector2(r.end.x - 3, r.position.y + 13.5), Color(UI_LINE, 0.5), 1.0)
+		hud.draw_line(r.position + Vector2(3, 13.5), Vector2(r.end.x - 3, r.position.y + 13.5), Color(UI_LINE, 0.25), 1.0)
+
+
+## A rounded-ish chip: a filled rect with a darker edge (the face-lift's one button shape).
+func _chip(r: Rect2, fill: Color, edge: Color) -> void:
+	hud.draw_rect(r, fill)
+	hud.draw_rect(r, edge, false, 1.0)
 
 
 func _draw_hud() -> void:
 	var w := hud.size.x
 	var h := hud.size.y
+	var mp := hud.get_local_mouse_position()
 	hud.draw_rect(Rect2(Vector2.ZERO, hud.size), UI_BG)
-	# ---- the top bar
-	var tb := _top_rect()
-	_panel(tb)
-	Pal.text(hud, tb.position + Vector2(6, 6), "UPRISING / FIELD LINK", 10, UI_TEXT)
-	var obj := str(data.get("objective", {}).get("text", "")).to_upper() + ("  [DONE]" if sq.have_objective else "")
-	var cx := tb.position.x + tb.size.x * 0.36
-	var dc := Vector2(cx, tb.get_center().y)
-	hud.draw_colored_polygon(PackedVector2Array([dc + Vector2(0, -5), dc + Vector2(5, 0), dc + Vector2(0, 5), dc + Vector2(-5, 0)]), UI_AMBER)
-	hud.draw_colored_polygon(PackedVector2Array([dc + Vector2(0, -2.5), dc + Vector2(2.5, 0), dc + Vector2(0, 2.5), dc + Vector2(-2.5, 0)]), UI_PANEL)
-	Pal.text(hud, Vector2(cx + 10, tb.position.y + 1), obj, 8, UI_AMBER, HORIZONTAL_ALIGNMENT_LEFT, tb.end.x - cx - 140)
-	Pal.text(hud, Vector2(cx + 10, tb.position.y + 12), sab.hud_line() if sab else _task_text(), 8, Color(1.0, 0.55, 0.4) if sab and (sab.fuse >= 0.0 or sab.call_t >= 0.0) else UI_DIM, HORIZONTAL_ALIGNMENT_LEFT, tb.end.x - cx - 140)
-	var pr := Rect2(tb.end.x - 118, tb.position.y + 4, 16, 16)
-	hud.draw_rect(pr, UI_LINE, false, 1.0)
-	if paused:
-		hud.draw_colored_polygon(PackedVector2Array([pr.position + Vector2(5, 4), pr.position + Vector2(12, 8), pr.position + Vector2(5, 12)]), UI_TEXT)
-	else:
-		hud.draw_rect(Rect2(pr.position + Vector2(4, 4), Vector2(3, 8)), UI_TEXT)
-		hud.draw_rect(Rect2(pr.position + Vector2(9, 4), Vector2(3, 8)), UI_TEXT)
-	Pal.text(hud, Vector2(tb.end.x - 96, tb.position.y + 6), "ELAPSED  " + _elapsed(), 9, UI_TEXT)
-	# ---- the overview (the main view)
+	# ---- the world: the whole screen
 	_draw_overview()
-	# ---- the pinned helmet feed
-	var fr := _map_rect()
-	var img := _main_img()
+	_draw_intent()
+	_draw_floaters()
+	# ---- the top bar: what we came for (left), the phase (middle), the clock (right)
+	var tb := _top_rect()
+	hud.draw_rect(tb, Color(UI_BG, 0.82))
+	hud.draw_line(Vector2(0, tb.end.y), Vector2(w, tb.end.y), Color(UI_AMBER, 0.35), 1.0)
+	var dc := Vector2(10, tb.get_center().y)
+	hud.draw_colored_polygon(PackedVector2Array([dc + Vector2(0, -5), dc + Vector2(5, 0), dc + Vector2(0, 5), dc + Vector2(-5, 0)]), UI_GREEN if sq.have_objective else UI_AMBER)
+	var obj := str(data.get("objective", {}).get("text", "")).to_upper() + ("  - DONE" if sq.have_objective else "")
+	Pal.text(hud, Vector2(20, 2), obj, 8, UI_TEXT, HORIZONTAL_ALIGNMENT_LEFT, w * 0.5 - 116)
+	var sub: String = sab.hud_line() if sab else _task_text()
+	Pal.text(hud, Vector2(20, 12), sub, 7, UI_RED if sab and (sab.fuse >= 0.0 or sab.call_t >= 0.0) else UI_DIM, HORIZONTAL_ALIGNMENT_LEFT, w * 0.5 - 116)
+	_draw_phase(Rect2(w * 0.5 - 90, 2, 180, 18))
+	Pal.text(hud, Vector2(w - 70, 6), _elapsed(), 9, UI_DIM, HORIZONTAL_ALIGNMENT_RIGHT, 64)
+	# ---- the picture-in-picture: a helmet cam or a CCTV feed, only when something happens (or pinned)
 	var mf: Dictionary = feeds[main_i]
-	_panel(fr, "", true)
-	if main_vp:
-		hud.draw_texture_rect(main_vp.get_texture(), img, false)
-	var hx := fr.position.x + 4
-	if mf["kind"] == "helmet":
-		var a = mf["actor"]
-		_face(a, Rect2(fr.position + Vector2(3, 3), Vector2(22, 22)))
-		hx += 26
-		Pal.text(hud, Vector2(hx, fr.position.y + 3), "%02d / %s" % [main_i + 1, str(a.fighter_name).to_upper()], 10, UI_TEXT)
-		Pal.text(hud, Vector2(hx, fr.position.y + 15), "%s  -  HELMET CAM" % str(a.role).to_upper(), 8, UI_TEAL)
-		var sig := _signal(a)
-		_bars(Vector2(fr.end.x - 64, fr.position.y + 16), sig, UI_TEXT)
-		Pal.text(hud, Vector2(fr.end.x - 46, fr.position.y + 15), ["LOST", "POOR", "FAIR", "GOOD", "GOOD"][sig], 8, UI_TEAL)
-		if a.state == "dead":
-			Pal.text(hud, Vector2(img.position.x, img.get_center().y - 20), "SIGNAL LOST", 14, UI_RED, HORIZONTAL_ALIGNMENT_CENTER, img.size.x)
-			Face.draw(hud, Rect2(img.get_center() - Vector2(24, 0), Vector2(48, 54)), str(a.get_meta("face", a.fighter_name)), str(a.get_meta("head", "helmet")), true)
-	else:
-		_cam_icon(Vector2(hx + 2, fr.position.y + 7))
-		hx += 22
-		Pal.text(hud, Vector2(hx, fr.position.y + 3), str(mf["def"]["id"]).to_upper(), 10, Color(0.6, 1.0, 0.6))
-		Pal.text(hud, Vector2(hx, fr.position.y + 15), "FIXED CAMERA  -  %s" % str(mf["def"]["label"]).to_upper(), 8, UI_DIM)
-	if fmod(t_op, 1.0) < 0.6 or paused:
-		hud.draw_circle(Vector2(fr.end.x - 42, fr.position.y + 11), 3.0, UI_RED)
-	Pal.text(hud, Vector2(fr.end.x - 36, fr.position.y + 6), "REC", 8, UI_RED)
-	# radio subtitles, bottom left of the feed, with the speaker's face
-	var oimg := _ov_img()        # radio subtitles and PAUSED sit on the overview
-	var y := oimg.end.y - 16
+	if pip_shown() and phase == "op":
+		var fr := _map_rect()
+		_panel(fr, "", true)
+		if main_vp:
+			hud.draw_texture_rect(main_vp.get_texture(), _main_img(), false)
+		var label := ""
+		if mf["kind"] == "helmet":
+			var a = mf["actor"]
+			label = "%s  -  HELMET CAM" % _first(a).to_upper()
+			if a.state == "dead":
+				Pal.text(hud, Vector2(fr.position.x, _main_img().get_center().y - 6), "SIGNAL LOST", 10, UI_RED, HORIZONTAL_ALIGNMENT_CENTER, fr.size.x)
+		else:
+			label = "%s  -  %s" % [str(mf["def"]["id"]).to_upper(), str(mf["def"]["label"]).to_upper()]
+		Pal.text(hud, fr.position + Vector2(5, 2), label, 7, UI_TEXT, HORIZONTAL_ALIGNMENT_LEFT, fr.size.x - 30)
+		if fmod(t_op, 1.0) < 0.6:
+			hud.draw_circle(Vector2(fr.end.x - 8, fr.position.y + 7), 2.5, UI_RED)
+		Pal.text(hud, Vector2(fr.end.x - 40, fr.position.y + 2), "PIN" if pip_pinned else "", 7, UI_AMBER)
+	# ---- the cameras you hacked: small chips, click one to watch it
+	var cams := _cctv_feeds()
+	if phase == "op":
+		for j in cams.size():
+			var f: Dictionary = feeds[cams[j]]
+			var r := _cam_row(j)
+			var on: bool = cams[j] == main_i and pip_shown()
+			_chip(r, Color(UI_BG, 0.85) if not r.has_point(mp) else Color(UI_AMBER, 0.25), UI_AMBER if on else Color(UI_LINE, 0.3))
+			_cam_icon(r.position + Vector2(4, (r.size.y - 7) * 0.5))
+			Pal.text(hud, r.position + Vector2(20, (r.size.y - 9) * 0.5), "%s  %s" % [str(f["def"]["id"]).to_upper(), _title(str(f["def"]["label"]))], 7, UI_TEXT, HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 24)
+	# ---- the radio: the last few lines, bottom left, over the world
+	var y := _squad_rect().position.y - 16
 	var shown := 0
 	for k in range(barks.size() - 1, -1, -1):
 		if shown >= 3:
@@ -1104,120 +1185,133 @@ func _draw_hud() -> void:
 		var b: Dictionary = barks[k]
 		var al := clampf(1.0 - (float(b["t"]) - 4.5) / 1.5, 0.0, 1.0)
 		var who = _by_name(str(b["name"]))
-		var line := "%s: %s" % [b["name"], b["text"]]
-		var tw := minf(oimg.size.x - 30, line.length() * 5.6 + 8)
-		hud.draw_rect(Rect2(oimg.position.x + 4, y - 2, tw + 18, 14), Color(0, 0, 0, 0.55 * al))
+		var line_s := "%s: %s" % [b["name"], b["text"]]
+		var tw := minf(w * 0.45, line_s.length() * 5.6 + 8)
+		hud.draw_rect(Rect2(6, y - 2, tw + 18, 14), Color(UI_BG, 0.75 * al))
+		hud.draw_rect(Rect2(6, y - 2, 2, 14), Color(b["col"], al))
 		if who != null:
-			Face.draw(hud, Rect2(oimg.position.x + 5, y - 1, 12, 12), str(who.get_meta("face", who.fighter_name)), str(who.get_meta("head", "helmet")), who.state == "dead")
-		Pal.text(hud, Vector2(oimg.position.x + 20, y), line, 9, Color(b["col"], al), HORIZONTAL_ALIGNMENT_LEFT, tw)
+			Face.draw(hud, Rect2(10, y - 1, 12, 12), str(who.get_meta("face", who.fighter_name)), str(who.get_meta("head", "helmet")), who.state == "dead")
+		Pal.text(hud, Vector2(25, y), line_s, 8, Color(b["col"], al), HORIZONTAL_ALIGNMENT_LEFT, tw)
 		y -= 16
 		shown += 1
-	if paused and phase == "op":
-		Pal.text(hud, Vector2(oimg.position.x, oimg.position.y + 18), "PAUSED  -  drag your people to plan their moves; Space runs them all at once", 9, UI_TEXT, HORIZONTAL_ALIGNMENT_CENTER, oimg.size.x)
 	if phase == "deploy":
-		_draw_deploy(oimg)
-	# ---- the squad
-	var sr := _squad_rect()
-	_panel(sr, "SQUAD")
+		_draw_deploy(Rect2(0, 0, w, _squad_rect().position.y - 4))
+	# ---- the roster: a card for each of yours
 	for i in squad.size():
-		var a = squad[i]
-		var r := _squad_row(i)
-		var on: bool = mf["kind"] == "helmet" and mf["actor"] == a
-		hud.draw_rect(r, Color(UI_AMBER, 0.08) if on else Color(0, 0, 0, 0))
-		hud.draw_rect(r, UI_AMBER if on else (Color(UI_AMBER, 0.7) if recipients.has(a) else Color(UI_LINE, 0.35)), false, 2.0 if on else 1.0)
-		var nb := Rect2(r.position + Vector2(3, 4), Vector2(r.size.y - 8, r.size.y - 8))
-		hud.draw_rect(nb, UI_LINE, false, 1.0)
-		Pal.text(hud, nb.position + Vector2(0, (nb.size.y - 10) * 0.5), str(i + 1), 8, UI_TEXT, HORIZONTAL_ALIGNMENT_CENTER, nb.size.x)
-		_face(a, Rect2(Vector2(nb.end.x + 3, r.position.y + 2), Vector2(r.size.y - 4, r.size.y - 4)))
-		var nx := nb.end.x + r.size.y + 3
-		var sw: Array = _state_word(a)
-		if sw[1] == UI_RED:
-			_warn(Vector2(nx + 3, r.get_center().y))
-			nx += 10
-		Pal.text(hud, Vector2(nx, r.get_center().y - 5), _first(a).to_upper(), 9, UI_TEXT)
-		if a.state != "dead":
-			# ammo and health (they used to sit on the camera tiles)
-			Pal.text(hud, Vector2(r.end.x - 112, r.get_center().y - 5), "%d+%d" % [a.mag_rounds, a.mags], 8, UI_DIM, HORIZONTAL_ALIGNMENT_RIGHT, 34)
-			var hp_x := nb.end.x + r.size.y
-			var hp_w := r.end.x - hp_x - 4
-			hud.draw_rect(Rect2(Vector2(hp_x, r.end.y - 3), Vector2(hp_w * clampf(a.hp / 100.0, 0, 1), 2)), UI_TEAL if a.wounds == 0 else UI_RED)
-			hud.draw_rect(Rect2(Vector2(hp_x, r.end.y - 6), Vector2(hp_w * clampf(a.nerve, 0, 1), 2)), UI_AMBER if a.nerve >= Line.SHAKY else UI_RED)      # nerve
-		_bars(Vector2(r.end.x - 74, r.get_center().y - 5), _signal(a), UI_TEXT)
-		if a.state == "down" and fmod(t_op, 0.6) < 0.3:
-			pass
-		else:
-			Pal.text(hud, Vector2(r.end.x - 58, r.get_center().y - 5), sw[0], 8, sw[1])
-	var to := "TALKING TO: ALL" if recipients.is_empty() else "TALKING TO: " + _first(recipients[0]).to_upper()
-	var tr := Rect2(sr.position.x + 3, sr.end.y - 17, sr.size.x * 0.55, 14)
-	hud.draw_rect(tr, UI_LINE, false, 1.0)
-	Pal.text(hud, tr.position + Vector2(4, 2), to, 8, UI_AMBER)
-	# ---- the cameras (EYES), under the squad: click one to watch it
-	var cams := _cctv_feeds()
-	if not cams.is_empty():
-		var cy := _cam_header_y()
-		Pal.text(hud, Vector2(sr.position.x + 5, cy), "CAMERAS", 8, UI_DIM)
-		hud.draw_line(Vector2(sr.position.x + 48, cy + 5), Vector2(sr.end.x - 5, cy + 5), Color(UI_LINE, 0.3), 1.0)
-		for j in cams.size():
-			var f: Dictionary = feeds[cams[j]]
-			var r := _cam_row(j)
-			var on: bool = cams[j] == main_i
-			hud.draw_rect(r, Color(UI_AMBER, 0.08) if on else Color(0, 0, 0, 0))
-			hud.draw_rect(r, UI_AMBER if on else Color(UI_LINE, 0.35), false, 2.0 if on else 1.0)
-			_cam_icon(r.position + Vector2(4, (r.size.y - 9) * 0.5))
-			Pal.text(hud, r.position + Vector2(20, (r.size.y - 10) * 0.5), str(f["def"]["id"]).to_upper(), 8, Color(0.6, 1.0, 0.6))
-			var lx := 24.0 + str(f["def"]["id"]).length() * 5.2
-			Pal.text(hud, r.position + Vector2(lx, (r.size.y - 10) * 0.5), _title(str(f["def"]["label"])), 8, UI_TEXT, HORIZONTAL_ALIGNMENT_LEFT, r.size.x - lx - 4)
-	# ---- key hints
-	var hb := Rect2(4, h - 17, w - 8, 15)
-	_panel(hb)
-	var hx2 := hb.position.x + 6
-	var keys := [["R-click", "Orders"], ["R-drag one", "Aim"], ["Paused, drag one", "Plan"], ["F", "Fire"], ["1-4", "Who"], ["Space", "Pause"], ["Tab", "Feed"], ["Esc", "Back"]]
+		_draw_card(i, squad[i], mp)
+	# ---- the big button
+	_draw_go(mp)
+	# ---- one quiet line of keys, bottom left
+	var keys := ["drag one: plan a move", "R-click: orders", "1-4 pick   Tab cams", "Esc back"]
 	if phase == "deploy":
-		keys = [["Drag one", "Place"], ["R-drag one", "Aim"], ["Wheel while aiming", "Wider"], ["Enter", "Go"], ["Tab", "Feed"], ["Esc", "Back"]]
-	for kv in keys:
-		Pal.text(hud, Vector2(hx2, hb.position.y + 3), kv[0], 8, UI_TEXT)
-		hx2 += kv[0].length() * 5.0 + 6
-		Pal.text(hud, Vector2(hx2, hb.position.y + 3), kv[1], 8, UI_TEAL)
-		hx2 += kv[1].length() * 5.0 + 16
-	# ---- shouts, the target marker, objections, the report
+		keys = ["drag one: place", "R-drag: where they watch", "Enter GO   Esc back"]
+	var ky := _go_rect().position.y - 8.0 * keys.size() - 4.0
+	for k in keys.size():
+		Pal.text(hud, Vector2(_go_rect().position.x, ky + k * 8.0), keys[k], 6, Color(UI_DIM, 0.8), HORIZONTAL_ALIGNMENT_RIGHT, _go_rect().size.x)
+	# ---- shouts, the target marker, orders, the leave card, the report
 	if wheel_open:
 		_draw_wheel()
 	if pending >= 0:
-		var mp := hud.get_local_mouse_position()
 		var s: Dictionary = SHOUTS[pending]
 		var tag := "%s: click %s" % [s["label"], {"door": "a door", "room": "a room", "enemy": "an enemy", "fighter": "one of yours", "point": "a spot"}[s["needs"]]]
-		var ok := not hover_target.is_empty()
-		if ok:
-			var v = hover_target.values()[0]
-			if v is Dictionary:
-				tag = "%s %s" % [s["label"], str(v.get("name", "")).to_lower()]
-			elif v is String:
-				tag = "%s %s" % [s["label"], str(level.room(v).get("name", v)).to_lower()]
-			elif v is Vector3:
-				tag = s["label"] + " here"
-			else:
-				tag = "%s %s" % [s["label"], _first(v) if v.team == "us" else str(v.fighter_name)]
-			var wp: Vector3 = Vector3.ZERO
-			if v is Dictionary:
-				wp = level.door_world(v, 1.0)
-			elif v is String:
-				var c: Vector2 = (level.room(v)["rect"] as Rect2).get_center()
-				wp = Vector3(c.x, 1.0, c.y)
-			elif v is Vector3:
-				wp = v
-			else:
-				wp = v.chest_pos()
-			if not main_cam.is_position_behind(wp):
-				var sp := _main_to_ui(main_cam.unproject_position(wp))
-				hud.draw_arc(sp, 9.0 + sin(t_op * 8.0) * 1.5, 0, TAU, 16, Color(1, 0.3, 0.85), 1.0)
-		hud.draw_rect(Rect2(mp + Vector2(10, -6), Vector2(tag.length() * 5.5 + 6, 12)), Color(0, 0, 0, 0.75))
-		Pal.text(hud, mp + Vector2(13, -5), tag, 8, Color(1, 0.3, 0.85) if ok else Color(0.8, 0.8, 0.8))
+		hud.draw_rect(Rect2(mp + Vector2(10, -6), Vector2(tag.length() * 5.5 + 6, 12)), Color(UI_BG, 0.85))
+		Pal.text(hud, mp + Vector2(13, -5), tag, 8, UI_AMBER)
 	if orders:
-		orders.draw(hud)          # the order menu, queued markers, pushback buttons
+		orders.draw(hud)
 	if leave:
 		leave.draw(hud)
+	_draw_flash()
 	if phase == "report":
 		_draw_report()
+
+
+## The phase in the top middle: SET UP / PLAN - BEAT n / BEAT n with its clock / LIVE.
+func _draw_phase(r: Rect2) -> void:
+	var word := ""
+	var col := UI_AMBER
+	var k := 0.0
+	if phase == "deploy":
+		word = "SET UP"
+	elif phase == "op" and beats and paused:
+		word = "PLAN  BEAT %d" % beat_n
+	elif phase == "op" and beats:
+		word = "BEAT %d" % beat_n
+		col = UI_TEXT
+		k = clampf(beat_t / BEAT, 0.0, 1.0)
+	elif phase == "op":
+		word = "PAUSED" if paused else "LIVE"
+		col = UI_AMBER if paused else UI_TEXT
+	else:
+		return
+	var pulse := 0.0
+	if beats and paused and phase == "op":
+		pulse = 0.5 + 0.5 * sin(t_real * 4.0)
+	hud.draw_rect(r, Color(UI_BG, 0.9))
+	hud.draw_rect(r, Color(col, 0.45 + 0.4 * pulse), false, 1.0)
+	if k > 0.0:
+		hud.draw_rect(Rect2(r.position + Vector2(1, r.size.y - 3), Vector2((r.size.x - 2) * k, 2)), UI_AMBER)
+	Pal.text(hud, r.position + Vector2(0, 3), word, 9, col, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+
+
+## One of yours, as a card: number, face, name, what they're doing, health and nerve, ammo.
+func _draw_card(i: int, a, mp: Vector2) -> void:
+	var r := _squad_row(i)
+	var sel: bool = recipients.has(a)
+	var hover := r.has_point(mp)
+	var col: Color = NAME_COL[i % NAME_COL.size()]
+	var pop := clampf(1.0 - (t_real - float(card_hit.get(a, -9.0))) / 0.35, 0.0, 1.0)          # a jolt when they get hit
+	var rr := r.grow(pop * 1.5)
+	hud.draw_rect(rr, Color(UI_BG, 0.92))
+	if pop > 0.0:
+		hud.draw_rect(rr, Color(UI_RED, 0.35 * pop))
+	hud.draw_rect(Rect2(rr.position, Vector2(rr.size.x, 2)), col if a.state != "dead" else UI_DIM)
+	hud.draw_rect(rr, UI_AMBER if sel else (Color(UI_LINE, 0.6) if hover else Color(UI_LINE, 0.25)), false, 1.5 if sel else 1.0)
+	var fr := Rect2(rr.position + Vector2(3, 5), Vector2(28, 30))
+	Face.draw(hud, fr, str(a.get_meta("face", a.fighter_name)), str(a.get_meta("head", "helmet")), a.state == "dead")
+	hud.draw_rect(Rect2(fr.position + Vector2(-1, -1), Vector2(10, 9)), Color(UI_BG, 0.9))
+	Pal.text(hud, fr.position + Vector2(1, -1), str(i + 1), 7, col)
+	var x := fr.end.x + 4
+	Pal.text(hud, Vector2(x, rr.position.y + 4), _first(a).to_upper(), 9, UI_TEXT if a.state != "dead" else UI_DIM)
+	var sw: Array = _state_word(a)
+	Pal.text(hud, Vector2(x, rr.position.y + 16), sw[0], 7, sw[1], HORIZONTAL_ALIGNMENT_LEFT, rr.end.x - x - 4)
+	if a.state != "dead":
+		var bw := rr.end.x - x - 30
+		hud.draw_rect(Rect2(x, rr.end.y - 9, bw, 3), Color(UI_LINE, 0.15))
+		hud.draw_rect(Rect2(x, rr.end.y - 9, bw * clampf(a.hp / 100.0, 0, 1), 3), UI_GREEN if a.wounds == 0 else UI_RED)
+		hud.draw_rect(Rect2(x, rr.end.y - 5, bw, 2), Color(UI_LINE, 0.15))
+		hud.draw_rect(Rect2(x, rr.end.y - 5, bw * clampf(a.nerve, 0, 1), 2), UI_AMBER if a.nerve >= Line.SHAKY else UI_RED)
+		Pal.text(hud, Vector2(rr.end.x - 28, rr.end.y - 12), "%d|%d" % [a.mag_rounds, a.mags], 7, UI_DIM, HORIZONTAL_ALIGNMENT_RIGHT, 25)
+	var note := str(beat_notes.get(a, ""))
+	if note != "" and beats and paused and phase == "op":
+		var nw := note.length() * 4.6 + 8
+		var nr := Rect2(Vector2(rr.get_center().x - nw * 0.5, rr.position.y - 13), Vector2(nw, 11))
+		hud.draw_rect(nr, Color(UI_BG, 0.92))
+		hud.draw_rect(nr, Color(col, 0.6), false, 1.0)
+		Pal.text(hud, nr.position + Vector2(0, 1), note, 7, UI_TEXT, HORIZONTAL_ALIGNMENT_CENTER, nw)
+
+
+func _draw_go(mp: Vector2) -> void:
+	var r := _go_rect()
+	if phase == "deploy":
+		return          # the set-up panel has its own GO
+	if phase != "op":
+		return
+	var hover := r.has_point(mp)
+	if beats and paused:
+		var press := clampf(1.0 - (t_real - go_pressed) / 0.15, 0.0, 1.0)
+		var rr := r.grow(-press * 2.0)
+		hud.draw_rect(rr, UI_AMBER.lightened(0.15 if hover else 0.0))
+		hud.draw_rect(rr, UI_AMBER.lightened(0.4), false, 1.0)
+		Pal.text(hud, rr.position + Vector2(0, 7), "GO", 16, UI_BG, HORIZONTAL_ALIGNMENT_CENTER, rr.size.x)
+		Pal.text(hud, rr.position + Vector2(0, 27), "Space: run %d s" % int(BEAT), 7, Color(UI_BG, 0.8), HORIZONTAL_ALIGNMENT_CENTER, rr.size.x)
+	else:
+		hud.draw_rect(r, Color(UI_BG, 0.9))
+		hud.draw_rect(r, Color(UI_LINE, 0.3), false, 1.0)
+		var k := clampf(beat_t / BEAT, 0.0, 1.0) if beats else 0.0
+		if beats:
+			hud.draw_rect(Rect2(r.position, Vector2(r.size.x * k, r.size.y)), Color(UI_AMBER, 0.18))
+		Pal.text(hud, r.position + Vector2(0, 9), "RUNNING" if beats else ("PAUSED" if paused else "LIVE"), 9, UI_TEXT, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+		Pal.text(hud, r.position + Vector2(0, 24), "Space: stop now" if beats else "Space: pause", 7, UI_DIM, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
 
 
 ## "B2 CORRIDOR" -> "B2 Corridor".
@@ -1307,76 +1401,85 @@ func _draw_wheel() -> void:
 func _draw_report() -> void:
 	var w := hud.size.x
 	var h := hud.size.y
-	hud.draw_rect(Rect2(Vector2.ZERO, hud.size), Color(0, 0, 0, 0.55))
-	var r := Rect2(Vector2(40, 30), Vector2(w - 80, h - 60))
-	_panel(r)
+	# face-lift (F8): the report is a sheet of ivory paper laid on the darkened fight, ink on paper, a stamp
+	hud.draw_rect(Rect2(Vector2.ZERO, hud.size), Color(Pal.NIGHT, 0.72))
+	var rw := minf(w - 60.0, 520.0)
+	var r := Rect2(Vector2((w - rw) * 0.5, 22), Vector2(rw, h - 40))
+	hud.draw_rect(Rect2(r.position + Vector2(4, 5), r.size), Color(0, 0, 0, 0.45))
+	hud.draw_rect(r, Pal.IVORY)
+	hud.draw_rect(Rect2(r.position, Vector2(r.size.x, 3)), INK_HEAD)
 	var good := outcome == "success"
-	var head := "OP REPORT  -  " + _leave_headline()
-	Pal.text(hud, r.position + Vector2(10, 8), head, 12, Color(0.55, 0.9, 0.55) if good else UI_RED)
-	Pal.text(hud, r.position + Vector2(10, 24), "%s   elapsed %s" % [data.get("name", ""), _elapsed()], 8, UI_DIM)
+	Pal.text(hud, r.position + Vector2(12, 10), "OP REPORT", 7, INK_DIM)
+	Pal.text(hud, r.position + Vector2(12, 19), _leave_headline().to_upper(), 12, INK, HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 120)
+	Pal.text(hud, r.position + Vector2(12, 35), "%s   elapsed %s" % [data.get("name", ""), _elapsed()], 8, INK_DIM)
+	var stamp_c := Color(0.3, 0.55, 0.35) if good else Pal.SIGNAL
+	var sr := Rect2(r.position + Vector2(r.size.x - 98, 12), Vector2(86, 26))
+	hud.draw_rect(sr, Color(stamp_c, 0.85), false, 2.0)
+	Pal.text(hud, sr.position + Vector2(0, 6), "DONE" if good else "FAILED", 12, stamp_c, HORIZONTAL_ALIGNMENT_CENTER, sr.size.x)
 	# your people: a card each, with their face (greyed if they didn't come home)
 	var cw := minf(120.0, (r.size.x - 20 - (squad.size() - 1) * 6) / maxf(1, squad.size()))
 	for i in squad.size():
 		var a = squad[i]
-		var cr := Rect2(r.position + Vector2(10 + i * (cw + 6), 40), Vector2(cw, 62))
-		hud.draw_rect(cr, Color(0, 0, 0, 0.25))
-		hud.draw_rect(cr, UI_RED if a.state == "dead" else UI_LINE, false, 1.0)
+		var cr := Rect2(r.position + Vector2(12 + i * (cw + 6), 50), Vector2(cw, 62))
+		hud.draw_rect(cr, Color(0.0, 0.0, 0.0, 0.06))
+		hud.draw_rect(cr, Pal.SIGNAL if a.state == "dead" else Color(INK, 0.35), false, 1.0)
 		Face.draw(hud, Rect2(cr.position + Vector2(4, 4), Vector2(30, 34)), str(a.get_meta("face", a.fighter_name)), str(a.get_meta("head", "helmet")), a.state == "dead")
-		Pal.text(hud, cr.position + Vector2(38, 4), _first(a).to_upper(), 9, UI_TEXT, HORIZONTAL_ALIGNMENT_LEFT, cw - 40)
+		Pal.text(hud, cr.position + Vector2(38, 4), _first(a).to_upper(), 9, INK, HORIZONTAL_ALIGNMENT_LEFT, cw - 40)
 		var sw: Array = _state_word(a)
-		Pal.text(hud, cr.position + Vector2(38, 16), "KIA" if a.state == "dead" else ("HOME" if a.state == "ok" else sw[0]), 8, UI_RED if a.state != "ok" else UI_TEAL)
-		Pal.text(hud, cr.position + Vector2(38, 27), str(a.role), 8, UI_DIM)
-		Pal.text(hud, cr.position + Vector2(4, 42), "shots %d  hits %d" % [a.shots, a.hits], 8, UI_DIM, HORIZONTAL_ALIGNMENT_LEFT, cw - 8)
-		Pal.text(hud, cr.position + Vector2(4, 51), "meds left %d" % a.meds, 8, UI_DIM)
-	var y := r.position.y + 110
+		Pal.text(hud, cr.position + Vector2(38, 16), "KIA" if a.state == "dead" else ("HOME" if a.state == "ok" else sw[0]), 8, Pal.SIGNAL if a.state != "ok" else Color(0.3, 0.55, 0.35))
+		Pal.text(hud, cr.position + Vector2(38, 27), str(a.role), 8, INK_DIM)
+		Pal.text(hud, cr.position + Vector2(4, 42), "shots %d  hits %d" % [a.shots, a.hits], 8, INK_DIM, HORIZONTAL_ALIGNMENT_LEFT, cw - 8)
+		Pal.text(hud, cr.position + Vector2(4, 51), "meds left %d" % a.meds, 8, INK_DIM)
+	var y := r.position.y + 122
 	var tally := {"dead": 0, "down": 0, "cuffed": 0, "surrendered": 0, "fled": 0, "ok": 0}
 	for e in enemies:
 		tally[e.state] = int(tally.get(e.state, 0)) + 1
-	Pal.text(hud, Vector2(r.position.x + 10, y), "THEM: %d dead, %d down, %d zip-tied, %d gave up, %d ran, %d still standing" % [tally["dead"], tally["down"], tally["cuffed"], tally["surrendered"], tally["fled"], tally["ok"]], 8, UI_TEXT)
+	Pal.text(hud, Vector2(r.position.x + 10, y), "THEM: %d dead, %d down, %d zip-tied, %d gave up, %d ran, %d still standing" % [tally["dead"], tally["down"], tally["cuffed"], tally["surrendered"], tally["fled"], tally["ok"]], 8, INK)
 	y += 12
 	if squads:
 		for l in squads.summary().slice(0, 4):          # A2: who they were and who led them
-			Pal.text(hud, Vector2(r.position.x + 18, y), str(l), 8, UI_DIM, HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 30)
+			Pal.text(hud, Vector2(r.position.x + 18, y), str(l), 8, INK_DIM, HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 30)
 			y += 10
 	if rescue:
-		Pal.text(hud, Vector2(r.position.x + 10, y), "OUT OF THE CELLS: %d of %d" % [rescue.out_ids(outcome).size(), rescue.prisoners.size()], 8, UI_AMBER)
+		Pal.text(hud, Vector2(r.position.x + 10, y), "OUT OF THE CELLS: %d of %d" % [rescue.out_ids(outcome).size(), rescue.prisoners.size()], 8, INK_HEAD)
 		y += 10
 		for l in rescue.report_lines(outcome).slice(0, 5):          # A5: each of them by name
-			Pal.text(hud, Vector2(r.position.x + 18, y), str(l), 8, UI_DIM, HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 30)
+			Pal.text(hud, Vector2(r.position.x + 18, y), str(l), 8, INK_DIM, HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 30)
 			y += 10
 	if sab and sab.get("reel") != null:
-		Pal.text(hud, Vector2(r.position.x + 10, y), "THE REEL: %d points" % int(sab.score), 8, UI_AMBER)
+		Pal.text(hud, Vector2(r.position.x + 10, y), "THE REEL: %d points" % int(sab.score), 8, INK_HEAD)
 		y += 10
 		var big: Array = (sab.reel as Array).duplicate()
 		big.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return absi(int(a["points"])) > absi(int(b["points"])))
 		for s in big.slice(0, 7):          # A4: the shots that mattered most
-			Pal.text(hud, Vector2(r.position.x + 18, y), "%+d  %s  (%s)" % [int(s["points"]), str(s["what"]), {"camera": "our camera", "phones": "the crowd's phones", "lost": "nobody filmed it"}.get(str(s["how"]), "")], 8, UI_DIM, HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 30)
+			Pal.text(hud, Vector2(r.position.x + 18, y), "%+d  %s  (%s)" % [int(s["points"]), str(s["what"]), {"camera": "our camera", "phones": "the crowd's phones", "lost": "nobody filmed it"}.get(str(s["how"]), "")], 8, INK_DIM, HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 30)
 			y += 10
 	if kit:
 		for l in kit.summary():         # A3: what we threw
-			Pal.text(hud, Vector2(r.position.x + 18, y), str(l), 8, UI_DIM, HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 30)
+			Pal.text(hud, Vector2(r.position.x + 18, y), str(l), 8, INK_DIM, HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 30)
 			y += 10
 	y += 4
 	if not civilians.is_empty():
 		var hurt: int = civ.hurt.filter(func(c) -> bool: return not c.has_meta("prisoner")).size()
 		var fled: int = civilians.filter(func(c) -> bool: return c.state == "fled").size()
 		var held_n: int = civilians.filter(func(c) -> bool: return c.has_meta("prisoner")).size()
-		Pal.text(hud, Vector2(r.position.x + 10, y), "THE PEOPLE THERE: %d hurt by stray rounds, %d ran, %d hid it out%s" % [hurt, fled, maxi(0, civilians.size() - fled - hurt - held_n), "  (the district will remember)" if hurt > 0 else ""], 8, UI_RED if hurt > 0 else UI_TEXT)
+		Pal.text(hud, Vector2(r.position.x + 10, y), "THE PEOPLE THERE: %d hurt by stray rounds, %d ran, %d hid it out%s" % [hurt, fled, maxi(0, civilians.size() - fled - hurt - held_n), "  (the district will remember)" if hurt > 0 else ""], 8, Pal.SIGNAL if hurt > 0 else INK)
 		y += 16
-	Pal.text(hud, Vector2(r.position.x + 10, y), "YOUR SHOUTS", 8, UI_AMBER)
+	Pal.text(hud, Vector2(r.position.x + 10, y), "YOUR SHOUTS", 8, INK_HEAD)
 	y += 11
 	for s in shout_log.slice(maxi(0, shout_log.size() - 7)):
-		Pal.text(hud, Vector2(r.position.x + 10, y), "%s  %s" % [_clock(s["t"]), s["text"]], 8, UI_TEXT, HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 20)
+		Pal.text(hud, Vector2(r.position.x + 10, y), "%s  %s" % [_clock(s["t"]), s["text"]], 8, INK, HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 20)
 		y += 10
 	if shout_log.is_empty():
-		Pal.text(hud, Vector2(r.position.x + 10, y), "(none: they ran it on their own)", 8, UI_DIM)
+		Pal.text(hud, Vector2(r.position.x + 10, y), "(none: they ran it on their own)", 8, INK_DIM)
 	_restart_r = Rect2(r.end - Vector2(196, 24), Vector2(90, 16))
 	_title_r = Rect2(r.end - Vector2(100, 24), Vector2(90, 16))
 	for b in [[_restart_r, "Run it again", false], [_title_r, "Back home" if from_garage else "Title", true]]:
 		var br: Rect2 = b[0]
-		hud.draw_rect(br, Color(0.78, 0.45, 0.2) if b[2] else UI_PANEL)
-		hud.draw_rect(br, UI_LINE, false, 1.0)
-		Pal.text(hud, br.position + Vector2(0, 3), b[1], 8, UI_TEXT, HORIZONTAL_ALIGNMENT_CENTER, br.size.x)
+		var hot: bool = br.has_point(hud.get_local_mouse_position())
+		hud.draw_rect(br, Color(Pal.COPPER, 1.0 if hot else 0.9) if b[2] else Color(INK, 0.1 if hot else 0.0))
+		hud.draw_rect(br, Color(INK, 0.6), false, 1.0)
+		Pal.text(hud, br.position + Vector2(0, 3), b[1], 8, Pal.NIGHT if b[2] else INK, HORIZONTAL_ALIGNMENT_CENTER, br.size.x)
 
 
 ## The plan on the board: the depot's blueprint comes with the hack (the Jobs app). Run from the title
@@ -1593,9 +1696,7 @@ func _has_eyes() -> bool:
 
 ## The overview panel: the raised cutaway (or the HQ drone), what's been seen, the controls in its title.
 func _draw_overview() -> void:
-	var mr := _main_rect()
 	var oi := _ov_img()
-	_panel(mr, "", false)
 	hud.draw_rect(oi, Color(0, 0, 0))
 	if overview:
 		hud.draw_texture_rect(overview.texture(), oi, false)
@@ -1610,9 +1711,6 @@ func _draw_overview() -> void:
 		if squads:
 			squads.draw(hud, overview, oi)
 		overview.draw_squad(hud, oi, NAME_COL, _main_actor())
-	var title := "OVERVIEW" if overview == null or overview.mode == "overview" else "HQ DRONE"
-	Pal.text(hud, mr.position + Vector2(5, 2), title, 9, UI_AMBER)
-	Pal.text(hud, mr.position + Vector2(70, 3), "drag: pan   wheel: zoom   double-click: fit   V: %s   M: paper plan" % ("drone" if title == "OVERVIEW" else "overview"), 8, UI_DIM)
 
 
 ## The leave card's answer (C5).
@@ -1900,6 +1998,8 @@ func _deploy_go() -> void:
 	mark_mode = false
 	phase = "op"
 	paused = false
+	if beats:
+		_start_beat()          # the set-up was the first plan: GO runs the first beat
 	for a in squad:
 		a.set_meta("post", a.global_position)
 	if not sq.auto:
@@ -1981,3 +2081,161 @@ func _draw_deploy(oi: Rect2) -> void:
 	_deploy_btns.append([gr, "go"])
 	if line.gaps().size() > 0:
 		Pal.text(hud, Vector2(r.position.x + 6, r.end.y - 10), "red on the ring = nobody watches that way: they will find it", 7, Color(1.0, 0.45, 0.35))
+
+
+# ------------------------------------------------------------------ the face-lift: beats, intent, feedback (docs/FACELIFT.md)
+
+## Into the Breach's lesson: show what they're about to do. While you plan, every guard you can see draws a red
+## line to the one of yours he's aiming at (or a short cone the way he's facing).
+func _draw_intent() -> void:
+	if phase != "op" or overview == null:
+		return
+	var oi := _ov_img()
+	var sc := oi.size / Vector2(overview.vp.size)
+	var strong := beats and paused
+	for e in enemies:
+		if e.state != "ok" or not overview.seen(e):
+			continue
+		var ep: Vector2 = overview.to_px(e.global_position + Vector3(0, 1.2, 0))
+		if ep.x < 0:
+			continue
+		var a := oi.position + ep * sc
+		hud.draw_arc(oi.position + overview.to_px(e.global_position) * sc, 6.0, 0, TAU, 16, Color(UI_RED, 0.9), 1.5)
+		var tgt = e.target
+		if tgt != null and is_instance_valid(tgt) and tgt.team == "us" and tgt.alive():
+			var tp: Vector2 = overview.to_px(tgt.global_position + Vector3(0, 1.2, 0))
+			if tp.x >= 0:
+				var b := oi.position + tp * sc
+				var n := int(a.distance_to(b) / 6.0)
+				for k in n:
+					if k % 2 == 0:
+						hud.draw_line(a.lerp(b, float(k) / n), a.lerp(b, float(k + 1) / n), Color(UI_RED, 0.85 if strong else 0.45), 1.5 if strong else 1.0)
+				if strong:
+					var tag := "%s AIMS AT %s" % ["SOLDIER" if str(e.get_meta("def", {}).get("force", "")) == "army" else "GUARD", _first(tgt).to_upper()]
+					Pal.text(hud, a + Vector2(8, -12), tag, 6, UI_RED)
+		elif strong:
+			var fwd := Vector3(-sin(e.rotation.y), 0, -cos(e.rotation.y))
+			var f2: Vector2 = overview.to_px(e.global_position + fwd * 3.0 + Vector3(0, 1.2, 0))
+			if f2.x >= 0:
+				hud.draw_line(a, oi.position + f2 * sc, Color(UI_RED, 0.5), 1.0)
+
+
+## Words that pop up where things happen (HIT, DOWN, a kill) and float away: the fight's "juice".
+func _floater(at: Vector3, text: String, col: Color, big := false) -> void:
+	floaters.append({"pos": at, "text": text, "col": col, "t": 0.0, "big": big})
+	if floaters.size() > 24:
+		floaters.pop_front()
+
+
+func _draw_floaters() -> void:
+	if overview == null:
+		return
+	var oi := _ov_img()
+	var sc := oi.size / Vector2(overview.vp.size)
+	for f in floaters:
+		var k := float(f["t"]) / 1.4
+		var px: Vector2 = overview.to_px((f["pos"] as Vector3) + Vector3(0, 2.0 + k * 1.2, 0))
+		if px.x < 0:
+			continue
+		var p := oi.position + px * sc
+		var al := clampf(1.0 - (k - 0.6) / 0.4, 0.0, 1.0)
+		var pop := 1.0 + maxf(0.0, 0.35 - float(f["t"])) * 1.6          # starts big, settles
+		var sz := int(round((10.0 if f["big"] else 8.0) * pop))
+		var tw := str(f["text"]).length() * sz * 0.62
+		Pal.text(hud, p + Vector2(-tw * 0.5 + 1, 1), f["text"], sz, Color(0, 0, 0, al * 0.8))
+		Pal.text(hud, p - Vector2(tw * 0.5, 0), f["text"], sz, Color(f["col"], al))
+
+
+## A red edge on the screen when one of ours is hit; white when something blows.
+func _draw_flash() -> void:
+	var k := clampf(1.0 - (t_real - flash_t) / 0.45, 0.0, 1.0)
+	if k <= 0.0:
+		return
+	var w := hud.size.x
+	var h := hud.size.y
+	var c := Color(flash_col, 0.35 * k)
+	for i in 6:
+		var d := float(i) * 3.0
+		var cc := Color(c, c.a * (1.0 - i / 6.0))
+		hud.draw_rect(Rect2(d, d, w - d * 2, h - d * 2), cc, false, 3.0)
+
+
+func _flash(col: Color) -> void:
+	flash_t = t_real
+	flash_col = col
+
+
+## The beat ends: freeze, and pin a line over each of yours saying what happened to them.
+func _end_beat() -> void:
+	paused = true
+	beat_n += 1
+	beat_notes.clear()
+	for a in squad:
+		var was: Dictionary = beat_start.get(a, {})
+		var bits: Array = []
+		if a.state == "dead" and str(was.get("state", "")) != "dead":
+			bits.append("KILLED")
+		elif a.state == "down" and str(was.get("state", "")) != "down":
+			bits.append("DOWN")
+		elif int(a.wounds) > int(was.get("wounds", 0)) and not a.wound_parts.is_empty():
+			bits.append("HIT: " + a.part_name(str(a.wound_parts[-1])).to_upper())
+		var downs := int(a.get_meta("downs", 0)) - int(was.get("downs", 0))
+		if downs > 0:
+			bits.append("%d DOWN" % downs if downs > 1 else "GOT ONE")
+		elif a.shots > int(was.get("shots", 0)):
+			bits.append("FIRING")
+		if a.reloading > 0.0:
+			bits.append("RELOADING")
+		beat_notes[a] = " - ".join(PackedStringArray(bits))
+	if game:
+		game.sfx.play("switch_002", 0.8, -12.0)
+
+
+func _start_beat() -> void:
+	paused = false
+	beat_t = 0.0
+	go_pressed = t_real
+	beat_start.clear()
+	for a in squad:
+		beat_start[a] = {"state": a.state, "wounds": a.wounds, "shots": a.shots, "downs": int(a.get_meta("downs", 0))}
+	if orders:
+		orders.flush_plans()          # every move you planned goes at once
+	if game:
+		game.sfx.play("switch_002", 1.3, -8.0)
+
+
+## The face-lift's buttons over the world (cards, GO, camera chips): handled before anything on the map.
+func _hud_click(mp: Vector2) -> bool:
+	if phase == "op" and _go_rect().has_point(mp):
+		if beats:
+			if paused:
+				_start_beat()
+			else:
+				_end_beat()
+		else:
+			paused = not paused
+		return true
+	for i in squad.size():
+		if _squad_row(i).has_point(mp):
+			var a = squad[i]
+			recipients = [] if recipients == [a] else [a]
+			for k in feeds.size():
+				if feeds[k]["kind"] == "helmet" and feeds[k]["actor"] == a:
+					main_i = k
+			pip_until = t_op + 5.0
+			if game:
+				game.sfx.play("switch_002", 1.0 + i * 0.05, -10.0)
+			return true
+	if phase == "op":
+		var cams := _cctv_feeds()
+		for j in cams.size():
+			if _cam_row(j).has_point(mp):
+				main_i = cams[j]
+				pip_pinned = true
+				return true
+		if pip_shown() and _map_rect().has_point(mp):
+			pip_pinned = not pip_pinned
+			if not pip_pinned:
+				pip_until = -1.0
+			return true
+	return false

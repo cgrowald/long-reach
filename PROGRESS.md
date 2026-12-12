@@ -3,8 +3,8 @@
 The one place for "what is done, what is next". The design story lives in docs/ROADMAP.md ("START HERE") and
 docs/M4_VARIETY.md; this file is the short working list. Update it at the end of every session.
 
-**Goal now:** NEXT LOOP = the face-lift (docs/FACELIFT.md, F1-F9: one diorama look, fights in plan-then-watch beats). Before that: work docs/DEPTH_PLAN.md node by node (the depth loop, user 2026-12-07: go wild). A1-A5 and A8a (windows) done; next A8b upper floors or A9 hit feedback, or wave B (B1 skills); A6/A7 wait on E2/B4.
-**Last verify:** 2026-12-12 after A8a windows: smoke 0 errors, scripts 144/144, bots 13/13.
+**Goal now:** THE FACE-LIFT (docs/FACELIFT.md, F1-F9). Chunk 1 done: sharp world, five colours, fights in 4 s beats, full-screen fight view with cards + GO, enemy intent lines, hit feedback, paper report. Next: F5 garage, F6 town map, F7 PC, F8 paper cards everywhere, F9 sound/light.
+**Last verify:** 2026-12-12 after face-lift chunk 1: smoke 0 errors, scripts 145/145, bots 13/13.
 
 ## Tasks
 | Task | Status | Check |

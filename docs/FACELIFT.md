@@ -87,3 +87,24 @@ honest the whole way.
 ## 5. Open for the user to tweak
 - The beat length (4 s), the camera angle, the five colours, whether the town keeps a walking token.
 - Whether helmet cams survive at all.
+
+## 6. What makes game UI good (research, 2026-12-12) and what we took
+Sources: Into the Breach UI talks (Gamedeveloper, 80.lv GDC 2019), Toptal and Unity UI/UX basics, game-feel
+articles (shake, flashes, floating text). The rules we use:
+- **Clarity over cool.** One screen, one focus. Every number the player needs is on screen, nothing else is.
+- **Telegraph the enemy.** Into the Breach's core trick: show what they are about to do. Ours: red rings on
+  seen guards and a dashed red line to the one of yours they aim at, "GUARD AIMS AT X" while you plan.
+- **Hierarchy.** Big: the world and the GO button. Medium: the four cards. Small: hints, clock.
+- **Feedback on every hit** (juice): floating words (HIT / DOWN / BOOM), a red edge flash when one of yours
+  is hit, a camera jolt on blasts, the hit card shakes. No hit-stop or slow-mo (user rule 2026-11-22).
+- **Paper for results.** Reports are ivory sheets with a stamp, the same look as the plan sheet.
+
+## 7. Built
+- **F1 chunk 1 (2026-12-12):** the world renders sharp at full resolution (no pixel filter, MSAA 4x + FXAA)
+  in fights and the gear cage; five colour tokens in v2/ui/pal.gd (NIGHT, IVORY, COPPER, SIGNAL, OK).
+- **F3/F4 chunk 1:** fights run in 4-second beats (plan frozen, GO / Space runs 4 s, freeze with one-line
+  notes over each card). The fight screen is the overview full screen; the helmet cam is a small picture
+  top right that pops up when one of yours is hit (Tab pins it); four portrait cards along the bottom;
+  a big copper GO button; the phase banner top centre. Fighters on the map: a ring at the feet + a number
+  badge (name only for the one selected). The report is a paper card with a DONE / FAILED stamp.
+  Bots run headless in real time (beats are off headless), so the rules underneath are unchanged.

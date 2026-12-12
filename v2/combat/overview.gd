@@ -20,6 +20,7 @@ var _fit_focus := Vector3.ZERO
 var _fog := {}                   # room id -> MeshInstance3D
 var _enemy_vis := {}             # enemy -> Array[VisualInstance3D]
 var _t := 0.0
+var shake := 0.0                 # face-lift: blasts kick the camera (trauma, squared, decays)
 
 const PITCH := -0.95             # about 54 degrees down
 const YAW := PI * 0.5            # looking along -X: the building's long axis runs across the screen
@@ -32,8 +33,7 @@ func setup(p_fight: Node) -> void:
 	vp.size = Vector2i(400, 240)
 	vp.world_3d = fight.view.vp.find_world_3d()
 	vp.audio_listener_enable_3d = false
-	vp.canvas_item_default_texture_filter = Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_NEAREST
-	vp.msaa_3d = Viewport.MSAA_DISABLED
+	vp.msaa_3d = Viewport.MSAA_4X          # face-lift: sharp
 	add_child(vp)
 	cam = Camera3D.new()
 	cam.near = 0.1
@@ -140,11 +140,18 @@ func tick(delta: float) -> void:
 	else:
 		basis = Basis(Vector3.UP, YAW) * Basis(Vector3.RIGHT, PITCH)
 		cam.fov = 46.0
-	cam.global_transform = Transform3D(basis, focus + basis.z * d)      # the camera looks along -z at the focus
+	shake = maxf(0.0, shake - delta * 1.6)
+	var jolt := Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * shake * shake * 0.6
+	cam.global_transform = Transform3D(basis, focus + basis.z * d + jolt)      # the camera looks along -z at the focus
 
 
 ## Rooms someone has seen: the room each fighter is in, rooms they can see into through an open doorway close by,
 ## and rooms a hacked camera looks into.
+## A guard on the overview right now (seen within SEEN_FOR).
+func seen(e) -> bool:
+	return e.has_meta("seen_t") and fight.sq._t - float(e.get_meta("seen_t")) < SEEN_FOR
+
+
 func _seen() -> void:
 	var lv = fight.level
 	for a in fight.squad:
@@ -206,9 +213,9 @@ func _env() -> Environment:
 	e.background_color = Color(0.02, 0.022, 0.025)
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	e.ambient_light_color = Color(0.6, 0.58, 0.52)
-	e.ambient_light_energy = 0.75
+	e.ambient_light_energy = 1.05          # face-lift: brighter, so you can read the room
 	e.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	e.tonemap_exposure = 1.5
+	e.tonemap_exposure = 1.75
 	e.glow_enabled = true
 	e.glow_intensity = 0.4
 	return e
@@ -231,23 +238,29 @@ func draw_squad(ci: CanvasItem, img: Rect2, cols: Array, main_actor) -> void:
 		var col: Color = cols[i % cols.size()]
 		if a.state == "dead":
 			col = Color(0.5, 0.5, 0.5)
-		var name := str(a.fighter_name).split(" ")[0]
-		var label := "%d %s" % [i + 1, name]
-		var w := label.length() * 5.2 + 8
-		var r := Rect2(p - Vector2(w * 0.5, 14), Vector2(w, 11))
+		# face-lift: a ring at their feet in their colour and a number badge over the head; the name only for
+		# whoever you're talking to (the cards at the bottom carry the rest)
+		var fp := to_px(a.global_position + Vector3(0, 0.05, 0))
+		var feet := img.position + fp * sc
+		var sel: bool = fight.recipients.has(a) or a == main_actor
+		if a.state != "dead":
+			ci.draw_arc(feet, 7.0 if sel else 5.5, 0, TAU, 20, Color(col, 0.9), 2.0 if sel else 1.5)
+		var bc := p + Vector2(0, -4)
 		var guard := 0
-		while placed.any(func(o: Rect2) -> bool: return o.grow(1.0).intersects(r)) and guard < 6:
-			r.position.y -= 13.0
+		while placed.any(func(o: Vector2) -> bool: return o.distance_to(bc) < 11.0) and guard < 6:
+			bc.y -= 11.0
 			guard += 1
-		placed.append(r)
-		ci.draw_rect(r, Color(0, 0, 0, 0.6))
-		ci.draw_rect(r, col, false, 2.0 if a == main_actor else 1.0)
-		Pal.text(ci, r.position + Vector2(4, 0), label, 8, col)
-		ci.draw_line(Vector2(p.x, r.end.y), Vector2(p.x, p.y + 4), Color(col, 0.7), 1.0)
+		placed.append(bc)
+		ci.draw_circle(bc, 5.5, Color(0.08, 0.1, 0.11, 0.9))
+		ci.draw_arc(bc, 5.5, 0, TAU, 16, col, 1.5)
+		Pal.text(ci, bc - Vector2(5, 5), str(i + 1), 8, col, HORIZONTAL_ALIGNMENT_CENTER, 10)
+		if sel:
+			var nm := str(a.fighter_name).split(" ")[0].to_upper()
+			Pal.text(ci, bc + Vector2(8, -5), nm, 7, col)
 		if fight.orders and fight.orders.is_holding(a) and a.state == "ok":
-			Pal.text(ci, r.position + Vector2(0, -11), "HOLDING", 8, Color(0.95, 0.72, 0.3), HORIZONTAL_ALIGNMENT_CENTER, w)
+			Pal.text(ci, bc + Vector2(-30, -17), "HOLDING", 7, Color(0.85, 0.55, 0.28), HORIZONTAL_ALIGNMENT_CENTER, 60)
 		if a.state == "down":
-			Pal.text(ci, r.position + Vector2(0, -11), "DOWN", 8, Color(1.0, 0.35, 0.3), HORIZONTAL_ALIGNMENT_CENTER, w)
+			Pal.text(ci, bc + Vector2(-30, -17), "DOWN", 8, Color(0.86, 0.27, 0.22), HORIZONTAL_ALIGNMENT_CENTER, 60)
 
 
 ## Overview viewport pixels -> the point on the floor under them (Vector3.INF if the ray misses).

@@ -55,7 +55,7 @@ func build() -> void:
 	# the cage, in 3D, behind everything on the left
 	_vp = SubViewport.new()
 	_vp.own_world_3d = true
-	_vp.msaa_3d = Viewport.MSAA_DISABLED
+	_vp.msaa_3d = Viewport.MSAA_4X
 	add_child(_vp)
 	_stage = Node3D.new()
 	_vp.add_child(_stage)

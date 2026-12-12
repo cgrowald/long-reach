@@ -19,6 +19,14 @@ const LAMP_OFF := Color(0.18, 0.1, 0.08)
 const AMBER := Color(1.0, 0.72, 0.22)
 const GREEN := Color(0.5, 1.0, 0.42)
 const PAPER := Color(0.87, 0.82, 0.69)
+# The face-lift's five colours (docs/FACELIFT.md, 2026-12-12): every new screen uses only these.
+const NIGHT := Color(0.078, 0.106, 0.118)        # #141B1E: the dark
+const NIGHT_L := Color(0.13, 0.17, 0.18)
+const IVORY := Color(0.91, 0.88, 0.8)            # #E8E0CC: text and paper
+const IVORY_DIM := Color(0.62, 0.62, 0.58)
+const COPPER := Color(0.85, 0.55, 0.28)          # ours, and anything you can click
+const SIGNAL := Color(0.86, 0.27, 0.22)          # them, danger
+const OK := Color(0.55, 0.74, 0.58)              # done, fine
 const INK := Color(0.14, 0.11, 0.1)
 
 static var _font: Font

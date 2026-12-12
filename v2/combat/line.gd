@@ -380,7 +380,9 @@ func draw(ci: CanvasItem, ov, img: Rect2, cols: Array, show_gaps := true) -> voi
 		if pts.size() < 3 or Array(pts).any(func(p: Vector2) -> bool: return p.x < -9000):
 			continue
 		ci.draw_colored_polygon(pts, Color(col, 0.13))
-		ci.draw_polyline(pts + PackedVector2Array([pts[0]]), Color(col, 0.55), 1.0)
+		# face-lift: a narrow sector (stacked at a door) would draw as a long hair line across the room; skip its outline
+		if a.sector_half > 0.25:
+			ci.draw_polyline(pts + PackedVector2Array([pts[0]]), Color(col, 0.4), 1.0)
 	# buddy lines
 	for p in pairs:
 		if p.size() == 2 and p[0].state == "ok" and p[1].state == "ok":

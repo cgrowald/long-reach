@@ -10,7 +10,8 @@ const Cover := preload("res://v2/combat/cover.gd")
 const Audio := preload("res://v2/combat/combat_audio.gd")
 const Impacts := preload("res://v2/combat/impacts.gd")
 
-signal window_broken(at: Vector3)          # A8: glass going is loud (fight.gd passes it to the guards and the civilians)
+signal window_broken(at: Vector3)
+signal boomed(at: Vector3, energy: float)          # face-lift: every blast (charges, grenades, flashbangs) shakes the view          # A8: glass going is loud (fight.gd passes it to the guards and the civilians)
 const LOW_H := 1.1                # wall height the overview camera sees (the roof and the top of the walls cut away)
 const LAYER_FULL := 8            # render layer 4: whole walls and the ceiling (helmet cams, CCTV)
 const LAYER_CUT := 16            # render layer 5: the low cut walls and the fog (the overview only)
@@ -299,6 +300,7 @@ func open_door(d: Dictionary, how: String) -> void:
 
 
 func _boom(at: Vector3, col: Color, energy: float) -> void:
+	boomed.emit(at, energy)
 	var l := OmniLight3D.new()
 	l.light_color = col
 	l.light_energy = energy
