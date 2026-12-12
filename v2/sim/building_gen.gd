@@ -197,9 +197,10 @@ static func _windows(lv: Dictionary, T: Dictionary, rooms: Array, doors: Array, 
 	var barred := bool(W.get("barred", false))
 	var ww := WIN_W
 	var out: Array = []
+	var pinned_kind := str(T.get("pinned", {}).get("kind", ""))
 	for r in rooms:
-		if r["outdoor"]:
-			continue
+		if r["outdoor"] or str(r.get("kind", "")) == pinned_kind:
+			continue          # (no window into the depot's secure store: its cabinets and PC stand on the walls)
 		var rc: Rect2 = r["rect"]
 		var n_room := 0
 		var sides := [
@@ -273,6 +274,22 @@ static func _windows(lv: Dictionary, T: Dictionary, rooms: Array, doors: Array, 
 				continue
 			var nrm := Vector2(float(w["normal"][0]), float(w["normal"][1]))
 			var wp := Vector2(float(w["pos"][0]), float(w["pos"][1])) - nrm * 0.7
+			var crowded := false
+			var ob: Array = lv.get("objective", {}).get("pos", [])
+			if ob.size() == 2 and wp.distance_to(Vector2(float(ob[0]), float(ob[1]))) < 1.4:
+				crowded = true          # the thing we came for stands there
+			for c in lv.get("civilians", []):
+				if wp.distance_to(Vector2(float(c["pos"][0]), float(c["pos"][1]))) < 0.9:
+					crowded = true
+			for sp in (lv.get("spots", {}) as Dictionary).values():
+				if wp.distance_to(Vector2(float(sp[0]), float(sp[1]))) < 0.9:
+					crowded = true
+			if crowded:
+				continue
+			for post in lv.get("posts", []):          # the post moves too: target, depot and army guards come from posts
+				if absf(float(post["pos"][0]) - float(ep[0])) < 0.01 and absf(float(post["pos"][1]) - float(ep[1])) < 0.01:
+					post["pos"] = [snappedf(wp.x, 0.05), snappedf(wp.y, 0.05)]
+					post["yaw"] = _yaw(wp, wp + nrm)
 			e["pos"] = [snappedf(wp.x, 0.05), snappedf(wp.y, 0.05)]
 			e["yaw"] = _yaw(wp, wp + nrm)
 			e["window"] = w["id"]

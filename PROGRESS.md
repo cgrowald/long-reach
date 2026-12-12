@@ -18,7 +18,7 @@ docs/M4_VARIETY.md; this file is the short working list. Update it at the end of
 | A3 grenades, smoke, heavier guns (ours): frag/smoke/SUPPRESS orders, smoke blocks sight, looted MG, shotgun lock | done 2026-12-07 (reviewed 12-12) | bot_kit |
 | A4 propaganda: the square (poster, flag, mural), the camera and the reel, the crowd, murals that stand, the regime answers | done 2026-12-12 | bot_propaganda |
 | A5 rescue: named prisoners in police cells, the night clock, freeing and leading them out, our captured fighters | done 2026-12-12 (reviewed) | bot_rescue |
-| A8a windows: on outside walls, sill cover, glass that breaks loud, barred police windows, the window man, the plan sheet | done 2026-12-12 | bot_windows |
+| A8a windows: on outside walls, sill cover, glass that breaks loud, barred police windows, the window man, the plan sheet | done 2026-12-12 (reviewed) | bot_windows |
 | User playtest of V6.0 + V6.1 | waiting | the user |
 | V6.2 propaganda, V6.3 rescue, V6.4 convoy ambush, V6.5 defending a district | later | |
 

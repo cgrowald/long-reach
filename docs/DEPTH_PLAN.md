@@ -100,4 +100,4 @@ Placeholder text is fine (mark it PLACEHOLDER); placeholder systems are not.
 - 2026-12-07: A3 done: frags/smoke/SUPPRESS orders (overview FIRE section + shout wheel), auto-frag and fall-back smoke, smoke blocks sight both ways, our looted MG + belts, shotgun lock breach, their grenadier pops smoke (docs/depth/A3.md, tests/bot_kit.gd).
 - 2026-12-12: A4 done: the town square op (poster, flag, mural, the camera and the reel of shots, the crowd), murals that stand for nights then get painted over, followers/mood/the regime's answer (docs/depth/A4.md, tests/bot_propaganda.gd). Also fixed the A3 review findings.
 - 2026-12-12 A5 rescue done: reprisals and left-behind fighters are held BY NAME in a police post's cells for a few nights (then the citadel); free them in the fight, they follow you out; reviewed (7 fixes). docs/depth/A5.md, bot_rescue.
-- 2026-12-12 A8a windows done (A8 split: A8b upper floors and stairs is its own node now). bot_windows.
+- 2026-12-12 A8a windows done (A8 split: A8b upper floors and stairs is its own node now); reviewed (4 fixes). bot_windows.

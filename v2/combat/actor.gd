@@ -475,7 +475,7 @@ func _shoot() -> void:
 	var muzzle: Vector3 = rifle.to_global(Vector3(0, 0, -0.95))
 	_tracer(muzzle, end)
 	if level.has_method("window_hit"):
-		level.window_hit(muzzle, end)          # A8: the first round through a window takes the glass out
+		level.window_hit(muzzle, end if hit else muzzle + (end - muzzle).normalized() * 30.0)          # A8: the first round through a window takes the glass out (a miss flies on)
 	fired.emit(self, t)
 	if hit:
 		hits += 1

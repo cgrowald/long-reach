@@ -505,6 +505,10 @@ func window_hit(a: Vector3, b: Vector3) -> void:
 	var w := window_on_line(a, b)
 	if w.is_empty() or w["broken"]:
 		return
+	var at0 := Vector3(w["pos"].x, (SILL + WIN_TOP) * 0.5, w["pos"].y)
+	var near := at0 + (a - at0).normalized() * 0.25
+	if not solid_line(a, near):
+		return          # a wall between the shooter and that window: the round never got there
 	w["broken"] = true
 	var pane: Node3D = w["pane"]
 	pane.visible = false
