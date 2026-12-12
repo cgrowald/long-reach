@@ -597,7 +597,7 @@ func _physics_process(delta: float) -> void:
 	hud.queue_redraw()
 
 func _place_camera(delta: float) -> void:
-	var want := 290.0 if overview else 74.0
+	var want := 345.0 if overview else 74.0
 	_cam_d = lerpf(_cam_d, want, minf(1.0, delta * 5.0))
 	var focus := me.position
 	if overview:
@@ -749,9 +749,10 @@ func _draw_labels(s: Vector2) -> void:
 		if p.x < -100 or p.y < -40 or p.x > s.x + 100 or p.y > s.y + 40:
 			continue
 		var sub := "OURS" if Town.held(state, d["id"]) else ("YOUR HOME" if d["role"] == "home" else ("ON THE FRONT" if Town.on_front(state, d["id"]) else "THEIR GROUND"))
-		var col := Color(Color.html(str(d["colours"][1])).lightened(0.35), 0.55)
-		Pal.text(hud, p - Vector2(150, 10), str(d["name"]), 16 if small else 22, col, HORIZONTAL_ALIGNMENT_CENTER, 300)
+		var col := Color(Color.html(str(d["colours"][1])).lightened(0.35), 0.38)       # face-lift: quieter, behind the pins
+		Pal.text(hud, p - Vector2(150, 10), str(d["name"]), 13 if small else 18, col, HORIZONTAL_ALIGNMENT_CENTER, 300)
 		Pal.text(hud, p + Vector2(-150, 12 if small else 16), sub, 8, col, HORIZONTAL_ALIGNMENT_CENTER, 300)
+	var placed: Array = []           # face-lift: pins step up out of each other's way instead of piling up
 	for pin in pins:
 		if small and pin["kind"] == "target" and not (pin["ref"] as Dictionary).has("key"):
 			continue                 # the whole map: only keys, groups, home and the citadel
@@ -764,8 +765,15 @@ func _draw_labels(s: Vector2) -> void:
 		for l in lines:
 			w = maxf(w, l.length() * fs * 0.62)
 		var r := Rect2(p.x - w * 0.5 - 4, p.y - lines.size() * (fs + 2) - 4, w + 8, lines.size() * (fs + 2) + 4)
+		var guard := 0
+		while placed.any(func(o: Rect2) -> bool: return o.grow(1.0).intersects(r)) and guard < 8:
+			r.position.y -= r.size.y + 2.0
+			guard += 1
+		placed.append(r)
 		var hot: bool = not near.is_empty() and near["pos"] == pin["pos"]
-		hud.draw_rect(r, Color(0.04, 0.03, 0.04, 0.92 if hot else 0.75))
+		hud.draw_rect(r, Color(Pal.NIGHT, 0.95 if hot else 0.82))
+		if hot:
+			hud.draw_rect(r, Pal.COPPER, false, 1.0)
 		hud.draw_line(Vector2(p.x, r.end.y), p + Vector2(0, 6), Color(pin["col"], 0.6), 1.0)
 		for i in lines.size():
 			Pal.text(hud, Vector2(r.position.x, r.position.y + 2 + i * (fs + 2)), lines[i], fs, (pin["col"] as Color).lightened(0.2 if hot else 0.0), HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
