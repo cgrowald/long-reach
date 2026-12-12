@@ -24,6 +24,8 @@ Placeholder text is fine (mark it PLACEHOLDER); placeholder systems are not.
 
 ---
 
+> **NEXT LOOP (user 2026-12-12): the face-lift first, docs/FACELIFT.md steps F1-F9, before any more depth nodes.**
+
 ## Wave A: the fight has things to do (op types, enemies, tools)
 
 | ID | needs | status | node |
