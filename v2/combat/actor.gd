@@ -469,9 +469,13 @@ func _shoot() -> void:
 	if float(st.get("suppress_r", 0.0)) > 0.0:
 		_area_suppress(t.global_position, float(st["suppress_r"]), 0.04)        # a machine gun pins the ones next to him too
 	var hit := rng.randf() < p
+	if hit and level.has_method("bars_between") and level.bars_between(eye(), t.chest_pos()) and rng.randf() < 0.25:
+		hit = false          # A8: pinged off the bars of a police window
 	var end: Vector3 = t.chest_pos() + (Vector3.ZERO if hit else Vector3(rng.randf_range(-0.7, 0.7), rng.randf_range(-0.5, 0.6), rng.randf_range(-0.7, 0.7)))
 	var muzzle: Vector3 = rifle.to_global(Vector3(0, 0, -0.95))
 	_tracer(muzzle, end)
+	if level.has_method("window_hit"):
+		level.window_hit(muzzle, end)          # A8: the first round through a window takes the glass out
 	fired.emit(self, t)
 	if hit:
 		hits += 1

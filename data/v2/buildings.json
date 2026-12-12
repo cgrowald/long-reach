@@ -3,6 +3,7 @@
 	"streets": ["KESSEL ROAD", "TANNERY LANE", "OLD MILL STREET", "STATION ROW", "CANAL WALK", "FOUNDRY STREET", "MARKET STEPS", "VINE STREET"],
 	"types": {
 		"bar": {
+			"windows": {"chance": 0.8, "max": 2, "man": 0.4},
 			"name": "Bar", "names": ["THE COPPER KETTLE", "THE LAMPLIGHTER", "THE IRON BELL", "THE GOAT AND COMPASS", "THE RED LANTERN", "HARBOUR TAP"],
 			"brief": "PLACEHOLDER: {name} on {street}. The back office keeps the takings and a ledger of who pays whom.",
 			"w": [10, 15], "d": [10, 14], "front": [0.5, 0.62], "wing": 0.3, "yard": 0.55, "loops": [0, 1],
@@ -21,6 +22,7 @@
 			]
 		},
 		"office": {
+			"windows": {"chance": 0.6, "max": 1, "man": 0.4},
 			"name": "Office", "names": ["DISTRICT PERMITS OFFICE", "STATE HOUSING BOARD", "LABOUR EXCHANGE", "CIVIC RECORDS ANNEX", "WATER AUTHORITY"],
 			"brief": "PLACEHOLDER: {name} on {street}. Records room has the files we want. Clerks by day, a guard or two at night.",
 			"w": [14, 20], "d": [12, 16], "front": [0.25, 0.35], "wing": 0.4, "yard": 0.35, "loops": [1, 2],
@@ -39,6 +41,7 @@
 			]
 		},
 		"clinic": {
+			"windows": {"chance": 0.5, "max": 1, "man": 0.3},
 			"name": "Clinic", "names": ["ST. ADA DISTRICT CLINIC", "WORKERS' HEALTH POST 4", "THE NORTH POLYCLINIC", "RAIL WORKERS' INFIRMARY"],
 			"brief": "PLACEHOLDER: {name} on {street}. The dispensary is stocked; the Bureau posts a man here since the riots.",
 			"w": [12, 18], "d": [12, 16], "front": [0.25, 0.35], "wing": 0.35, "yard": 0.4, "loops": [0, 2],
@@ -57,6 +60,7 @@
 			]
 		},
 		"gun_shop": {
+			"windows": {"chance": 0.5, "max": 1, "man": 0.6},
 			"name": "Gun shop", "names": ["VOLKOV SPORTING GOODS", "HUNT AND FIELD", "THE STATE RANGE SHOP", "MARSH TACKLE AND ARMS"],
 			"brief": "PLACEHOLDER: {name} on {street}. Licensed to sell to the militia. The back store is full of their order.",
 			"w": [8, 12], "d": [9, 13], "front": [0.4, 0.55], "wing": 0.25, "yard": 0.5, "loops": [0, 1],
@@ -75,6 +79,7 @@
 			]
 		},
 		"police": {
+			"windows": {"chance": 0.35, "max": 1, "barred": true, "man": 0.6},
 			"name": "Police post", "names": ["DISTRICT POLICE POST 7", "CANAL STREET STATION", "MILITIA POST NORTH", "THE OLD CUSTOMS POST"],
 			"brief": "PLACEHOLDER: {name} on {street}. An armory and holding cells. Hard target: lots of them, all armed.",
 			"w": [14, 20], "d": [13, 17], "front": [0.22, 0.3], "wing": 0.4, "yard": 0.6, "loops": [1, 2],
@@ -93,6 +98,7 @@
 			]
 		},
 		"refinery": {
+			"windows": {"chance": 0.3, "max": 1, "man": 0.5},
 			"name": "Refinery", "names": ["STATE METALWORKS 2", "THE KESSEL SMELTER", "NORTH ALLOY WORKS"],
 			"brief": "PLACEHOLDER: {name} on {street}. Furnaces day and night. The alloy store at the back holds the rare stock the army waits on.",
 			"w": [20, 26], "d": [18, 22], "front": [0.2, 0.26], "wing": 0.45, "yard": 0.7, "loops": [1, 2],
@@ -111,6 +117,7 @@
 			]
 		},
 		"radio": {
+			"windows": {"chance": 0.4, "max": 1, "man": 0.5},
 			"name": "Radio mast", "names": ["STATE RADIO RELAY 3", "THE HILL TRANSMITTER", "BROADCAST STATION EAST"],
 			"brief": "PLACEHOLDER: {name} on {street}. The mast that carries the state broadcast. The codebook for the relay sits in the signal room.",
 			"w": [12, 16], "d": [10, 14], "front": [0.3, 0.4], "wing": 0.5, "yard": 1.0, "loops": [0, 1],
@@ -129,6 +136,7 @@
 			]
 		},
 		"library": {
+			"windows": {"chance": 0.9, "max": 3, "man": 0.2},
 			"name": "Library", "names": ["THE PEOPLE'S READING ROOM", "DISTRICT LIBRARY 2", "THE OLD ATHENAEUM"],
 			"brief": "PLACEHOLDER: {name} on {street}. Nobody guards books. The rare books room has the one we want.",
 			"w": [12, 16], "d": [10, 14], "front": [0.45, 0.6], "wing": 0.3, "yard": 0.3, "loops": [0, 1],
@@ -147,6 +155,7 @@
 			]
 		},
 		"depot": {
+			"windows": {"chance": 0.25, "max": 1, "man": 0.5},
 			"name": "Depot", "names": ["DOBREV FREIGHT"],
 			"brief": "PLACEHOLDER: {name}. The secure store at the back, cabled to a PC.",
 			"w": [16, 22], "d": [16, 21], "front": [0.22, 0.3], "wing": 0.35, "yard": 0.6, "loops": [1, 2],

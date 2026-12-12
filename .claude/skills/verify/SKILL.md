@@ -34,6 +34,8 @@ What it runs, in order:
      painted over, a save keeps it; in the fight the poster, flag and mural get done, the camera catches a shot, the team gets out.
    - `bot_rescue.gd`: A5 the cells; PASS = reprisals take named people into a police post, one of ours left behind is captured,
      nights count down to the citadel, freeing brings them back, a save keeps it; in the fight both prisoners get out.
+   - `bot_windows.gd`: A8a windows; PASS = windows on outside walls only (not in doors), clean layouts, barred police windows;
+     in a fight you see through above the sill, not through sill or lintel, glass breaks and the guards hear it.
 
 **PASS means:** smoke 0 errors, every script compiles, every bot prints PASS. Exit code 0.
 

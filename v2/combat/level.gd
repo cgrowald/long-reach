@@ -7,6 +7,10 @@ extends Node3D
 const KindLook := preload("res://v2/world/kind_look.gd")
 const KIT := "res://art/depot_kit.glb"
 const Cover := preload("res://v2/combat/cover.gd")
+const Audio := preload("res://v2/combat/combat_audio.gd")
+const Impacts := preload("res://v2/combat/impacts.gd")
+
+signal window_broken(at: Vector3)          # A8: glass going is loud (fight.gd passes it to the guards and the civilians)
 const LOW_H := 1.1                # wall height the overview camera sees (the roof and the top of the walls cut away)
 const LAYER_FULL := 8            # render layer 4: whole walls and the ceiling (helmet cams, CCTV)
 const LAYER_CUT := 16            # render layer 5: the low cut walls and the fog (the overview only)
@@ -15,9 +19,12 @@ const LAYER_SEEN := 64           # render layer 7: a guard someone is looking at
 const H := 2.8
 const DOOR_W := 1.0
 const DOOR_H := 2.1
+const SILL := 0.95               # A8 windows: the sill (low cover) and the top of the opening
+const WIN_TOP := 2.0
 
 var data: Dictionary = {}
 var rooms: Array = []           # {id, name, rect: Rect2 (x, z)}
+var windows: Array = []         # A8: {id, pos: Vector2, axis, w, room, out, normal: Vector2, barred, broken, pane}
 var doors: Array = []           # {id, name, pos: Vector2, axis, a, b, locked, state: closed|open|broken, pivot, slab, body}
 var lights: Array = []          # {light, mesh, base, flicker}
 var objective_pos := Vector3.ZERO
@@ -41,8 +48,16 @@ func build(p_data: Dictionary) -> void:
 		doors.append({"id": d["id"], "name": d.get("name", d["id"]), "pos": Vector2(dp[0], dp[1]), "axis": d["axis"],
 			"a": d["a"], "b": d["b"], "locked": d.get("locked", false) and not arch, "state": "open" if arch else "closed",
 			"w": float(d.get("w", DOOR_W)), "arch": arch})
+	for w in data.get("windows", []):
+		var wp: Array = w["pos"]
+		var wn: Array = w.get("normal", [0, 1])
+		windows.append({"id": w["id"], "pos": Vector2(float(wp[0]), float(wp[1])), "axis": str(w["axis"]), "w": float(w.get("w", 1.2)),
+			"room": str(w.get("room", "")), "out": str(w.get("out", "")), "normal": Vector2(float(wn[0]), float(wn[1])),
+			"barred": bool(w.get("barred", false)), "broken": false})
 	_floor_and_ceiling()
 	_walls()
+	for w in windows:
+		_window(w)
 	for d in doors:
 		_door(d)
 	_lights()
@@ -402,6 +417,10 @@ func _walls() -> void:
 			if d["axis"] == axis and absf((d["pos"].x if axis == "x" else d["pos"].y) - at) < 0.05:
 				var c: float = d["pos"].y if axis == "x" else d["pos"].x
 				ivs = _cut(ivs, c - float(d["w"]) * 0.5, c + float(d["w"]) * 0.5)
+		for w in windows:
+			if w["axis"] == axis and absf((w["pos"].x if axis == "x" else w["pos"].y) - at) < 0.05:
+				var cw: float = w["pos"].y if axis == "x" else w["pos"].x
+				ivs = _cut(ivs, cw - float(w["w"]) * 0.5, cw + float(w["w"]) * 0.5)
 		var paint := Color(0.44, 0.43, 0.35)
 		for iv in ivs:
 			var lo: float = iv[0]
@@ -419,6 +438,90 @@ func _walls() -> void:
 				low = box(Vector3(hi - lo, LOW_H, 0.1), Vector3(mid, LOW_H * 0.5, at), _mat(0, paint))
 			full.layers = LAYER_FULL      # the helmet cams see whole walls; the overview sees them cut low
 			low.layers = LAYER_CUT
+
+
+## A8: a window: the sill (solid, low cover), the lintel (solid), a pane of glass (sight and rounds go through;
+## the first round breaks it), bars on a police post, and a pale strip on the overview's cut walls.
+func _window(w: Dictionary) -> void:
+	var c := Vector3(w["pos"].x, 0, w["pos"].y)
+	var ww: float = w["w"]
+	var x_axis: bool = w["axis"] == "x"
+	var paint := Color(0.44, 0.43, 0.35)
+	var sz := func(along: float, h: float, thick: float) -> Vector3:
+		return Vector3(thick, h, along) if x_axis else Vector3(along, h, thick)
+	box(sz.call(ww, SILL, 0.12), c + Vector3(0, SILL * 0.5, 0), _mat(0, paint), Vector3.ZERO, true).layers = LAYER_FULL
+	box(sz.call(ww + 0.1, 0.05, 0.22), c + Vector3(0, SILL + 0.025, 0), flat(Color(0.3, 0.27, 0.22)), Vector3.ZERO, false).layers = LAYER_FULL
+	box(sz.call(ww, H - WIN_TOP, 0.12), c + Vector3(0, WIN_TOP + (H - WIN_TOP) * 0.5, 0), _mat(0, paint), Vector3.ZERO, true).layers = LAYER_FULL
+	var frame := flat(Color(0.14, 0.12, 0.1))
+	var along := Vector3(0, 0, 1) if x_axis else Vector3(1, 0, 0)
+	for sgn in [-1.0, 1.0]:
+		box(sz.call(0.06, WIN_TOP - SILL, 0.16), c + along * (ww * 0.5) * sgn + Vector3(0, (SILL + WIN_TOP) * 0.5, 0), frame).layers = LAYER_FULL
+	box(sz.call(ww, 0.05, 0.08), c + Vector3(0, (SILL + WIN_TOP) * 0.5, 0), frame).layers = LAYER_FULL
+	var gm := StandardMaterial3D.new()
+	gm.albedo_color = Color(0.55, 0.68, 0.72, 0.28)
+	gm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	gm.metallic = 0.3
+	gm.roughness = 0.1
+	var pane := box(sz.call(ww - 0.04, WIN_TOP - SILL - 0.04, 0.015), c + Vector3(0, (SILL + WIN_TOP) * 0.5, 0), gm)
+	pane.layers = LAYER_FULL
+	pane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	w["pane"] = pane
+	if w["barred"]:
+		var bm := flat(Color(0.2, 0.2, 0.21))
+		var n := 5
+		for k in n:
+			var off := -ww * 0.5 + ww * (float(k) + 0.5) / float(n)
+			box(sz.call(0.03, WIN_TOP - SILL, 0.03), c + along * off + Vector3(0, (SILL + WIN_TOP) * 0.5, 0) + Vector3(w["normal"].x, 0, w["normal"].y) * 0.07, bm).layers = LAYER_FULL
+	# the overview sees the cut walls: the window as a pale strip at the sill
+	box(sz.call(ww, 0.08, 0.14), c + Vector3(0, LOW_H - 0.04, 0), flat(Color(0.55, 0.66, 0.7), 0.2)).layers = LAYER_CUT
+	box(sz.call(ww, LOW_H - 0.08, 0.1), c + Vector3(0, (LOW_H - 0.08) * 0.5, 0), _mat(0, paint)).layers = LAYER_CUT
+
+
+## A8: does a shot's line cross a window? Breaks the glass the first time (a crash: guards and civilians hear it).
+## Returns the window or {}.
+func window_on_line(a: Vector3, b: Vector3) -> Dictionary:
+	for w in windows:
+		var wp: Vector2 = w["pos"]
+		var t := 0.0
+		if w["axis"] == "x":
+			if absf(b.x - a.x) < 0.001:
+				continue
+			t = (wp.x - a.x) / (b.x - a.x)
+		else:
+			if absf(b.z - a.z) < 0.001:
+				continue
+			t = (wp.y - a.z) / (b.z - a.z)
+		if t <= 0.0 or t >= 1.0:
+			continue
+		var p := a.lerp(b, t)
+		var along := p.z if w["axis"] == "x" else p.x
+		var c := wp.y if w["axis"] == "x" else wp.x
+		if absf(along - c) <= float(w["w"]) * 0.5 and p.y > SILL and p.y < WIN_TOP:
+			return w
+	return {}
+
+
+func window_hit(a: Vector3, b: Vector3) -> void:
+	var w := window_on_line(a, b)
+	if w.is_empty() or w["broken"]:
+		return
+	w["broken"] = true
+	var pane: Node3D = w["pane"]
+	pane.visible = false
+	var at := Vector3(w["pos"].x, (SILL + WIN_TOP) * 0.5, w["pos"].y)
+	var into := (b - a).normalized()
+	Impacts._puff(self, at, into, Color(0.75, 0.85, 0.9), 26, 2.4, 0.7, 0.05)
+	for k in 7:
+		var sh := box(Vector3(0.12, 0.01, 0.08), Vector3(at.x, 0.012, at.z) + Vector3(into.x, 0, into.z) * randf_range(0.2, 1.3) + Vector3(randf_range(-0.5, 0.5), 0, randf_range(-0.5, 0.5)), flat(Color(0.6, 0.72, 0.76), 0.15))
+		sh.rotation.y = randf() * TAU
+	Audio.play_at(self, "glass", at, -4.0)
+	window_broken.emit(at)
+
+
+## A8: a line through bars (a police window): rounds can ping off them.
+func bars_between(a: Vector3, b: Vector3) -> bool:
+	var w := window_on_line(a, b)
+	return not w.is_empty() and w["barred"]
 
 
 func _add_iv(lines: Dictionary, key: String, a: float, b: float) -> void:

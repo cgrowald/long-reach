@@ -3,8 +3,8 @@
 The one place for "what is done, what is next". The design story lives in docs/ROADMAP.md ("START HERE") and
 docs/M4_VARIETY.md; this file is the short working list. Update it at the end of every session.
 
-**Goal now:** work docs/DEPTH_PLAN.md node by node (the depth loop, user 2026-12-07: go wild). A1-A5 done; next A8 windows (A6/A7 wait on E2/B4).
-**Last verify:** 2026-12-12 after A5 + review fixes: smoke 0 errors, scripts 143/143, bots 12/12.
+**Goal now:** work docs/DEPTH_PLAN.md node by node (the depth loop, user 2026-12-07: go wild). A1-A5 and A8a (windows) done; next A8b upper floors or A9 hit feedback, or wave B (B1 skills); A6/A7 wait on E2/B4.
+**Last verify:** 2026-12-12 after A8a windows: smoke 0 errors, scripts 144/144, bots 13/13.
 
 ## Tasks
 | Task | Status | Check |
@@ -18,6 +18,7 @@ docs/M4_VARIETY.md; this file is the short working list. Update it at the end of
 | A3 grenades, smoke, heavier guns (ours): frag/smoke/SUPPRESS orders, smoke blocks sight, looted MG, shotgun lock | done 2026-12-07 (reviewed 12-12) | bot_kit |
 | A4 propaganda: the square (poster, flag, mural), the camera and the reel, the crowd, murals that stand, the regime answers | done 2026-12-12 | bot_propaganda |
 | A5 rescue: named prisoners in police cells, the night clock, freeing and leading them out, our captured fighters | done 2026-12-12 (reviewed) | bot_rescue |
+| A8a windows: on outside walls, sill cover, glass that breaks loud, barred police windows, the window man, the plan sheet | done 2026-12-12 | bot_windows |
 | User playtest of V6.0 + V6.1 | waiting | the user |
 | V6.2 propaganda, V6.3 rescue, V6.4 convoy ambush, V6.5 defending a district | later | |
 
@@ -28,6 +29,7 @@ docs/M4_VARIETY.md; this file is the short working list. Update it at the end of
 | 2026-12-07 (A1 + review fixes) | 0 | 128/128 | 7/7 |
 | 2026-12-07 (A2 their army) | 0 | 134/134 | 9/9 |
 | 2026-12-12 (A5 rescue) | 0 | 143/143 | 12/12 |
+| 2026-12-12 (A8a windows) | 0 | 144/144 | 13/13 |
 
 ## Notes
 - Wedges don't follow a fighter who moves to new cover (same direction kept).

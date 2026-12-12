@@ -19,6 +19,7 @@ const SiteGen := preload("res://v2/sim/site_gen.gd")
 const GRID := 0.5
 const MIN := 3.0            # smallest room side (doors, stack spots, furniture)
 const EPS := 0.01
+const WIN_W := 1.2          # A8: a window's width
 const WALL_IN := 0.07       # level.gd stands pieces this far off the wall
 const TRIES := 40
 
@@ -176,8 +177,122 @@ static func _try(type: String, p_seed: int, attempt: int) -> Dictionary:
 		if not r["outdoor"]:
 			var sp := _spot(srng, r["rect"], occ[r["id"]], 0.9)
 			lv["spots"][r["id"]] = [snappedf(sp.x, 0.05), snappedf(sp.y, 0.05)]
+	_windows(lv, T, rooms, doors, occ, type, p_seed)          # A8: their own dice, so no layout changed
 	_plan(lv, T, rooms, doors, bname, street_name)
 	return lv
+
+
+# ------------------------------------------------------------------ windows (A8, docs/depth/A8.md)
+
+## Windows on the outside walls: a stretch of a room's wall that no other room shares and that has open ground
+## (street, yard, alley) beyond it. 1.2 m wide, clear of doors, corners and furniture against that wall.
+## lv["windows"] = [{id, pos [x,z], axis, w, room, out, barred}]. A guard at an idle post in a room with a
+## window sometimes stands at it, looking out (the window man).
+static func _windows(lv: Dictionary, T: Dictionary, rooms: Array, doors: Array, occ: Dictionary, type: String, p_seed: int) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash("%s:%d:windows" % [type, p_seed])
+	var W: Dictionary = T.get("windows", {})
+	var chance := float(W.get("chance", 0.5))
+	var max_n := int(W.get("max", 2))
+	var barred := bool(W.get("barred", false))
+	var ww := WIN_W
+	var out: Array = []
+	for r in rooms:
+		if r["outdoor"]:
+			continue
+		var rc: Rect2 = r["rect"]
+		var n_room := 0
+		var sides := [
+			{"axis": "z", "at": rc.position.y, "lo": rc.position.x, "hi": rc.end.x, "n": Vector2(0, -1)},
+			{"axis": "z", "at": rc.end.y, "lo": rc.position.x, "hi": rc.end.x, "n": Vector2(0, 1)},
+			{"axis": "x", "at": rc.position.x, "lo": rc.position.y, "hi": rc.end.y, "n": Vector2(-1, 0)},
+			{"axis": "x", "at": rc.end.x, "lo": rc.position.y, "hi": rc.end.y, "n": Vector2(1, 0)}]
+		for sd in sides:
+			var ivs: Array = [[float(sd["lo"]), float(sd["hi"])]]
+			for o in rooms:
+				if o == r or o["outdoor"]:
+					continue
+				var sh := _shared(rc, o["rect"])
+				if not sh.is_empty() and sh["axis"] == sd["axis"] and absf(float(sh["at"]) - float(sd["at"])) < EPS:
+					ivs = _cut_iv(ivs, float(sh["lo"]), float(sh["hi"]))
+			for d in doors:
+				if d["axis"] != sd["axis"]:
+					continue
+				var dp: Array = d["pos"]
+				var at := float(dp[0]) if sd["axis"] == "x" else float(dp[1])
+				var along := float(dp[1]) if sd["axis"] == "x" else float(dp[0])
+				if absf(at - float(sd["at"])) < EPS:
+					var dw := float(d.get("w", 1.0)) * 0.5 + 0.8
+					ivs = _cut_iv(ivs, along - dw, along + dw)
+			for iv in ivs:
+				var lo := float(iv[0]) + 0.8 + ww * 0.5
+				var hi := float(iv[1]) - 0.8 - ww * 0.5
+				if hi < lo or n_room >= max_n:
+					continue
+				var slots := maxi(1, int(floor((hi - lo) / 2.6)) + 1)
+				for k in slots:
+					if n_room >= max_n or rng.randf() >= chance:
+						continue
+					var c := _snap(lerpf(lo, hi, (float(k) + 0.5) / float(slots))) if slots > 1 else _snap((lo + hi) * 0.5)
+					c = clampf(c, lo, hi)
+					var pos := Vector2(float(sd["at"]), c) if sd["axis"] == "x" else Vector2(c, float(sd["at"]))
+					var beyond := pos + (sd["n"] as Vector2) * 0.6
+					var out_room := ""
+					for o in rooms:
+						if o["outdoor"] and (o["rect"] as Rect2).has_point(beyond):
+							out_room = str(o["id"])
+					if out_room == "":
+						continue          # a wall onto nothing (the map's edge): no one to see
+					var inner := pos - (sd["n"] as Vector2) * 0.45
+					var keep := Rect2(inner - Vector2(ww * 0.5, ww * 0.5), Vector2(ww, ww))
+					var blocked := false
+					for f in occ.get(r["id"], []):
+						if (f as Rect2).intersects(keep):
+							blocked = true
+					if blocked:
+						continue
+					n_room += 1
+					out.append({"id": "w%d" % (out.size() + 1), "pos": [pos.x, pos.y], "axis": sd["axis"], "w": ww, "room": r["id"], "out": out_room,
+						"normal": [(sd["n"] as Vector2).x, (sd["n"] as Vector2).y], "barred": barred})
+	lv["windows"] = out
+	# the window man: an idle guard in a room with a window, standing at it and looking out
+	var used := {}
+	for e in lv.get("enemies", []):
+		if str(e.get("state", "")) != "idle" or e.has("patrol") or rng.randf() >= float(W.get("man", 0.5)):
+			continue
+		var ep: Array = e["pos"]
+		var here := Vector2(float(ep[0]), float(ep[1]))
+		for w in out:
+			if used.has(w["id"]):
+				continue
+			var r2: Dictionary = {}
+			for r in rooms:
+				if r["id"] == w["room"]:
+					r2 = r
+			if r2.is_empty() or not (r2["rect"] as Rect2).has_point(here):
+				continue
+			var nrm := Vector2(float(w["normal"][0]), float(w["normal"][1]))
+			var wp := Vector2(float(w["pos"][0]), float(w["pos"][1])) - nrm * 0.7
+			e["pos"] = [snappedf(wp.x, 0.05), snappedf(wp.y, 0.05)]
+			e["yaw"] = _yaw(wp, wp + nrm)
+			e["window"] = w["id"]
+			used[w["id"]] = true
+			break
+
+
+static func _cut_iv(ivs: Array, a: float, b: float) -> Array:
+	var out: Array = []
+	for iv in ivs:
+		var lo := float(iv[0])
+		var hi := float(iv[1])
+		if b <= lo or a >= hi:
+			out.append(iv)
+			continue
+		if a > lo:
+			out.append([lo, a])
+		if b < hi:
+			out.append([b, hi])
+	return out
 
 
 # ------------------------------------------------------------------ zones and the treemap

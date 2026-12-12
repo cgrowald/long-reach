@@ -64,6 +64,8 @@ static func get_sound(kind: String) -> AudioStream:
 			thump = 1.0
 			tail = 0.7
 			pitch = 0.7
+		"glass":
+			len_s = 0.9
 		"click", "squelch":
 			len_s = 0.08 if kind == "click" else 0.18
 			crack = 0.0
@@ -78,7 +80,15 @@ static func get_sound(kind: String) -> AudioStream:
 		var t := float(i) / RATE
 		var v := 0.0
 		var noise := rng.randf_range(-1.0, 1.0)
-		if kind == "click" or kind == "squelch":
+		if kind == "glass":
+			# A8: a pane going: a bright crash, then shards ringing as they fall
+			v = noise * exp(-t * 25.0) * 0.7
+			for k in 6:
+				var ft := 2600.0 + 900.0 * k + 300.0 * sin(k * 7.1)
+				var t0 := 0.03 + 0.11 * k
+				if t > t0:
+					v += sin(TAU * ft * (t - t0)) * exp(-(t - t0) * 30.0) * 0.25
+		elif kind == "click" or kind == "squelch":
 			var env := exp(-t * (60.0 if kind == "click" else 18.0))
 			lp = lerpf(lp, noise, 0.5)
 			v = lp * env * 0.5 + sin(t * TAU * 1800.0) * env * 0.15

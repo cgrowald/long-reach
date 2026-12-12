@@ -155,6 +155,10 @@ func _ready() -> void:
 		civ = CivAI.new()
 		civ.setup(civilians, level)
 		level.civ = civ
+	level.window_broken.connect(func(at: Vector3) -> void:
+		en.noise(at, 14.0)          # A8: breaking glass: everyone near hears it
+		if civ:
+			civ.noise(at, 10.0))
 	sq = SquadAI.new()
 	var sp: Array = data["start"]["pos"]
 	sq.setup(squad, enemies, level, en, Vector3(sp[0], 0, sp[1]))

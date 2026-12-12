@@ -300,6 +300,18 @@ func _sketch(box: Rect2) -> void:
 		sheet.draw_line(p - along * hw, p + along * hw, Pal.PAPER.lightened(0.04), 2.5)
 		if d.get("locked", false):
 			sheet.draw_line(p - along * hw, p + along * hw, Color(RED, 0.7), 1.0)
+	for w in lv.get("windows", []):          # A8: windows as a pencil double line: who can see the street
+		var p: Vector2 = to.call(float(w["pos"][0]), float(w["pos"][1]))
+		var hw := float(w.get("w", 1.2)) * 0.5 * sc
+		var along := Vector2(0, 1) if w["axis"] == "x" else Vector2(1, 0)
+		var nrm := Vector2(along.y, along.x)
+		sheet.draw_line(p - along * hw, p + along * hw, Pal.PAPER.lightened(0.04), 2.5)
+		for side in [-1.2, 1.2]:
+			sheet.draw_line(p - along * hw + nrm * side, p + along * hw + nrm * side, Color(PENCIL, 0.8), 0.8)
+		if w.get("barred", false):
+			for k in 3:
+				var q := p - along * hw + along * hw * (0.5 + float(k) * 0.5)
+				sheet.draw_line(q - nrm * 1.6, q + nrm * 1.6, Color(PENCIL, 0.9), 0.8)
 	# A1 sites: the fence in pencil (the way in through the wire ringed), what stands inside, the road
 	if lv.has("site"):
 		var cut: Array = []
@@ -353,4 +365,4 @@ func _sketch(box: Rect2) -> void:
 		var on: bool = pick["entry"] == str(e["id"])
 		sheet.draw_circle(ep, 6.0, RED if on else Pal.INK.lightened(0.2))
 		Pal.text(sheet, ep - Vector2(6, 5), str(i + 1), 7, Pal.PAPER, HORIZONTAL_ALIGNMENT_CENTER, 12)
-	Pal.text(sheet, box.position + Vector2(3, box.size.y - 9), "STREET SIDE DOWN.  X = WHAT WE CAME FOR" + ("   o = A GUARD WE SAW" if not target.is_empty() and int(target["know"]) >= 2 else ""), 5, Color(PENCIL, 0.8))
+	Pal.text(sheet, box.position + Vector2(3, box.size.y - 9), "STREET SIDE DOWN.  X = WHAT WE CAME FOR" + ("   = = A WINDOW" if not (lv.get("windows", []) as Array).is_empty() else "") + ("   o = A GUARD WE SAW" if not target.is_empty() and int(target["know"]) >= 2 else ""), 5, Color(PENCIL, 0.8))

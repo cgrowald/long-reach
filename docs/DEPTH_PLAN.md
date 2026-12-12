@@ -35,7 +35,8 @@ Placeholder text is fine (mark it PLACEHOLDER); placeholder systems are not.
 | A5 | A2 | done | **Rescue** (V6.3): police post cells; the people taken in reprisals and your captured fighters are there BY NAME; hurt, slow, need leading out; they become recruits (B4) or come back to your crew. |
 | A6 | A2, E2 | todo | **Convoy ambush** (V6.4): a road generator between districts; vehicles that drive (trucks, an escort car, an APC later); a stopper you built (mine, barricade, felled pole); they dismount into cover; the mark trigger fits here; a reinforcement clock; cargo by convoy (guns, supplies, prisoners, an officer). |
 | A7 | A2, B4 | todo | **Defending a district for real** (V6.5): step into a counterattack: your crew + that district's militia (weaker AI that holds the nearest named fighter's line), positions you built there (sandbags, barricades, firing slits) that stay until it falls, waves from the front. Auto battle if you don't step in. |
-| A8 | A2 | todo | **Multi-storey buildings and windows**: stairs, a second floor, windows to shoot and look through, the building generator places them; the doctrine clears stairs (Operator clip notes in COMBAT_SLICE section 10). |
+| A8 | A2 | done | **Windows** (A8a): windows on outside walls (sill = low cover, glass that breaks loud, bars on police posts), the window man, windows on the plan sheet. docs/depth/A8.md. |
+| A8b | A8 | todo | **Upper floors and stairs** (split from A8): stairs as a link between floors, rooms with a floor index, the walking grid per floor, the overview one floor at a time, the doctrine clears stairs (Operator clip notes in COMBAT_SLICE section 10); snipers upstairs at windows. |
 | A9 | A3 | todo | **Hit feedback**: blood decals on hits and walls, simple ragdoll-style falls (canned poses blended), shell casings, dust, a stronger sound mix. (Parked idea from 2026-11-23.) |
 
 ## Wave B: your people are people (XCOM / Darkest Dungeon depth)
@@ -99,3 +100,4 @@ Placeholder text is fine (mark it PLACEHOLDER); placeholder systems are not.
 - 2026-12-07: A3 done: frags/smoke/SUPPRESS orders (overview FIRE section + shout wheel), auto-frag and fall-back smoke, smoke blocks sight both ways, our looted MG + belts, shotgun lock breach, their grenadier pops smoke (docs/depth/A3.md, tests/bot_kit.gd).
 - 2026-12-12: A4 done: the town square op (poster, flag, mural, the camera and the reel of shots, the crowd), murals that stand for nights then get painted over, followers/mood/the regime's answer (docs/depth/A4.md, tests/bot_propaganda.gd). Also fixed the A3 review findings.
 - 2026-12-12 A5 rescue done: reprisals and left-behind fighters are held BY NAME in a police post's cells for a few nights (then the citadel); free them in the fight, they follow you out; reviewed (7 fixes). docs/depth/A5.md, bot_rescue.
+- 2026-12-12 A8a windows done (A8 split: A8b upper floors and stairs is its own node now). bot_windows.
