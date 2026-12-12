@@ -8,6 +8,7 @@ extends "res://v2/stations/station.gd"
 ##   the RIG slot opens the rig grid over the top of the stash; click a cell to pack, right-click to take out
 ## The stick carrier (whoever has the drop stick packed) shows on their portrait, their name and in the grid.
 
+const Outline := preload("res://v2/world/outline.gd")
 const Loadout := preload("res://v2/sim/loadout.gd")
 const Soldier := preload("res://v2/combat/soldier.gd")
 const Rules := preload("res://v2/combat/rules.gd")
@@ -110,16 +111,17 @@ func _make_stage() -> void:
 	_stage.add_child(_cam)
 	_cam.look_at(Vector3(0, 0.98, 0))
 	_cam.current = true
+	Outline.attach(_cam, 0.6)                # face-lift: the same ink lines as the garage and fights
 	var env := WorldEnvironment.new()
 	var e := Environment.new()
 	e.background_mode = Environment.BG_COLOR
-	e.background_color = Color(0.05, 0.04, 0.035)
+	e.background_color = Color(0.05, 0.065, 0.072)
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	e.ambient_light_color = Color(0.55, 0.42, 0.3)
-	e.ambient_light_energy = 0.55
+	e.ambient_light_color = Color(0.5, 0.5, 0.52)
+	e.ambient_light_energy = 0.7
 	e.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	e.fog_enabled = true
-	e.fog_light_color = Color(0.25, 0.17, 0.1)
+	e.fog_light_color = Color(0.1, 0.12, 0.13)
 	e.fog_density = 0.04
 	env.environment = e
 	_stage.add_child(env)
@@ -140,7 +142,7 @@ func _make_stage() -> void:
 	_stage.add_child(fill)
 	var wall_l := OmniLight3D.new()       # a second bulb over the shelves, so the cage reads behind them
 	wall_l.position = Vector3(-2.2, 2.2, -0.6)
-	wall_l.light_color = Color(1.0, 0.7, 0.4)
+	wall_l.light_color = Color(1.0, 0.78, 0.55)
 	wall_l.light_energy = 1.4
 	wall_l.omni_range = 3.5
 	_stage.add_child(wall_l)
@@ -148,10 +150,10 @@ func _make_stage() -> void:
 	shade.rotation.x = 0.1
 	_box(Vector3(0.22, 0.04, 0.22), Vector3(0.3, 2.98, 0.9), Color(1.0, 0.85, 0.6), 3.0)
 	# floor, a painted yellow line, the back wall
-	_box(Vector3(9, 0.02, 7), Vector3(0, -0.01, -1.0), Color(0.19, 0.16, 0.13))
+	_box(Vector3(9, 0.02, 7), Vector3(0, -0.01, -1.0), Color(0.16, 0.17, 0.17))
 	var ln := _box(Vector3(3.2, 0.021, 0.09), Vector3(-1.9, 0.0, 0.7), Color(0.75, 0.6, 0.15))
 	ln.rotation.y = 0.45
-	_box(Vector3(9, 4, 0.1), Vector3(0, 2.0, -2.4), Color(0.17, 0.14, 0.11))
+	_box(Vector3(9, 4, 0.1), Vector3(0, 2.0, -2.4), Color(0.12, 0.15, 0.16))
 	# chain-link cage walls left and right, with posts
 	var wire := Color(0.32, 0.31, 0.29)
 	for side in [-1.0, 1.0]:

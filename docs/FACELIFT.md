@@ -129,3 +129,5 @@ articles (shake, flashes, floating text). The rules we use:
   depth and normal buffers; dark ink round every shape in fights (overview camera) and the garage. Note for
   later: a full-screen spatial quad needs POSITION z = 1.0 (Godot's reversed depth), and it must draw after
   the garage's dither pass (render_priority 10), which repaints the screen.
+- **Gear cage:** its 3D stage moved from sepia to the night palette (cool walls and floor, a warm bulb
+  still over the fighter) and got the ink outlines.
