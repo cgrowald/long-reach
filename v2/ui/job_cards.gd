@@ -150,6 +150,33 @@ class _Card extends Control:
 			owner_cards.pick(self)
 			accept_event()
 
+	## Until the photo exists (art/jobs/<id>.png): a big copper line drawing of the work, centred in the frame.
+	func _icon(pr: Rect2, id: String) -> void:
+		var c := pr.get_center() + Vector2(0, 6)
+		var col := Color(COPPER, 0.85)
+		var dim := Color(IVORY_D, 0.25)
+		for k in 7:                                  # a few lines of floor / horizon
+			draw_line(Vector2(pr.position.x + 10, pr.end.y - 14 - k * 3), Vector2(pr.end.x - 10, pr.end.y - 14 - k * 3), Color(dim, 0.12 + k * 0.02), 1.0)
+		match id:
+			"hospital":
+				draw_rect(Rect2(c - Vector2(9, 30), Vector2(18, 60)), COPPER.darkened(0.12))
+				draw_rect(Rect2(c - Vector2(30, 9), Vector2(60, 18)), COPPER.darkened(0.12))
+				draw_arc(c, 44.0, 0, TAU, 40, Color(col, 0.5), 2.0)
+			"textile":
+				draw_circle(c + Vector2(-22, 0), 20.0, Color(col, 0.25))
+				draw_arc(c + Vector2(-22, 0), 20.0, 0, TAU, 32, col, 2.0)
+				draw_arc(c + Vector2(-22, 0), 8.0, 0, TAU, 20, col, 2.0)
+				for k in 6:
+					draw_line(c + Vector2(-2, -18 + k * 7), c + Vector2(44, -26 + k * 9), Color(col, 0.7), 1.5)
+			"steel":
+				draw_colored_polygon(PackedVector2Array([c + Vector2(-36, -24), c + Vector2(6, -24), c + Vector2(-2, 10), c + Vector2(-28, 10)]), Color(col, 0.35))
+				draw_polyline(PackedVector2Array([c + Vector2(-36, -24), c + Vector2(6, -24), c + Vector2(-2, 10), c + Vector2(-28, 10), c + Vector2(-36, -24)]), col, 2.0)
+				draw_line(c + Vector2(6, -18), c + Vector2(40, -34), col, 3.0)
+				for k in 5:
+					draw_circle(c + Vector2(-6 + k * 5, 18 + (k % 2) * 6 + k * 3), 2.0 + (k % 3), Color(1.0, 0.62, 0.25, 0.9 - k * 0.12))
+			_:
+				draw_arc(c, 30.0, 0, TAU, 32, col, 2.0)
+
 	## Layout from the user's GPT mockup (2026-11-22): big photo on top, the name under it, a rule,
 	## then what it gives and costs; hover = copper frame with corner brackets.
 	func _draw() -> void:
@@ -174,9 +201,7 @@ class _Card extends Control:
 			_draw_cover(_photo, pr)
 		else:
 			draw_rect(pr, PETROL_D)
-			_dashed(pr.grow(-6), Color(IVORY_D, 0.4))
-			draw_string(fb, pr.position + Vector2(0, pr.size.y * 0.5), "PHOTO", HORIZONTAL_ALIGNMENT_CENTER, pr.size.x, 8, Color(IVORY_D, 0.7))
-			draw_string(f, pr.position + Vector2(0, pr.size.y * 0.5 + 11), str(card.get("photo", "")).get_file(), HORIZONTAL_ALIGNMENT_CENTER, pr.size.x, 6, Color(IVORY_D, 0.5))
+			_icon(pr, str(card.get("photo", "")).get_file().get_basename())
 		if _hover:
 			_brackets(pr.grow(-5), COPPER)
 		draw_string(fb, pr.position + Vector2(6, 12), str(card.get("tag", "")), HORIZONTAL_ALIGNMENT_LEFT, -1, 6, Color(IVORY, 0.85))

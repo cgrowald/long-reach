@@ -167,12 +167,26 @@ static func button(text: String, cb: Callable, game: Node = null) -> Button:
 	b.focus_mode = Control.FOCUS_NONE
 	b.mouse_entered.connect(func() -> void:
 		if game and not b.disabled:
-			game.hover())
+			game.hover()
+		if not b.disabled:
+			_pop(b, 1.03, Color(1.12, 1.08, 1.0)))
+	b.mouse_exited.connect(func() -> void: _pop(b, 1.0, Color.WHITE))
+	b.button_down.connect(func() -> void: _pop(b, 0.96, Color(1.2, 1.1, 0.95)))
 	b.pressed.connect(func() -> void:
 		if game:
 			game.click()
 		cb.call())
 	return b
+
+
+## Face-lift juice: a button grows a touch and warms when the mouse is on it, dips when pressed.
+static func _pop(b: Control, sc: float, mod: Color) -> void:
+	if not is_instance_valid(b) or not b.is_inside_tree():
+		return
+	b.pivot_offset = b.size * 0.5
+	var tw := b.create_tween().set_parallel(true).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(b, "scale", Vector2(sc, sc), 0.12)
+	tw.tween_property(b, "modulate", mod, 0.12)
 
 
 static func row(parent: Control) -> HBoxContainer:

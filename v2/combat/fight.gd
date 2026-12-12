@@ -846,6 +846,8 @@ func _input(e: InputEvent) -> void:
 				recipients = [a]
 		elif k == KEY_0 or k == KEY_QUOTELEFT:
 			recipients.clear()
+		elif k == KEY_Q or k == KEY_E:             # face-lift: turn the model, like the garage
+			overview.turn(-1.0 if k == KEY_Q else 1.0)
 		elif k == KEY_TAB:
 			if not pip_shown():
 				pip_pinned = true
@@ -1202,11 +1204,11 @@ func _draw_hud() -> void:
 	# ---- the big button
 	_draw_go(mp)
 	# ---- one quiet line of keys, bottom left
-	var keys := ["drag one: plan a move", "R-click: orders", "1-4 pick   Tab cams", "Esc back"]
+	var keys := ["drag one: plan a move", "R-click: orders", "1-4 pick   Tab cams", "Q/E turn   Esc back"]
 	if phase == "deploy":
 		keys = ["drag one: place", "R-drag: where they watch", "Enter GO   Esc back"]
 	var ky := _go_rect().position.y - 8.0 * keys.size() - 4.0
-	for k in keys.size():
+	for k in (0 if phase == "deploy" else keys.size()):       # the set-up panel carries its own hints
 		Pal.text(hud, Vector2(_go_rect().position.x, ky + k * 8.0), keys[k], 6, Color(UI_DIM, 0.8), HORIZONTAL_ALIGNMENT_RIGHT, _go_rect().size.x)
 	# ---- shouts, the target marker, orders, the leave card, the report
 	if wheel_open:
@@ -2167,6 +2169,7 @@ func _flash(col: Color) -> void:
 
 ## The beat ends: freeze, and pin a line over each of yours saying what happened to them.
 func _end_beat() -> void:
+	overview.follow = true
 	paused = true
 	beat_n += 1
 	beat_notes.clear()
@@ -2192,6 +2195,7 @@ func _end_beat() -> void:
 
 
 func _start_beat() -> void:
+	overview.follow = true
 	paused = false
 	beat_t = 0.0
 	go_pressed = t_real

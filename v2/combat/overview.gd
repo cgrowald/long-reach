@@ -20,6 +20,9 @@ var _fit_focus := Vector3.ZERO
 var _fog := {}                   # room id -> MeshInstance3D
 var _enemy_vis := {}             # enemy -> Array[VisualInstance3D]
 var _t := 0.0
+var follow := true               # face-lift: the camera keeps your people (and the guards you've seen) in frame
+var yaw := YAW                   # Q/E turn the model
+var _yaw_to := YAW
 var shake := 0.0                 # face-lift: blasts kick the camera (trauma, squared, decays)
 
 const PITCH := -0.95             # about 54 degrees down
@@ -63,6 +66,7 @@ func _cache_enemy(e) -> void:
 func reset() -> void:
 	focus = _fit_focus
 	dist = _fit_dist
+	follow = true
 
 
 func texture() -> Texture2D:
@@ -94,7 +98,35 @@ func _make_fog() -> void:
 		_fog[r["id"]] = m
 
 
+func turn(steps: float) -> void:
+	_yaw_to += steps * PI * 0.25
+
+
+## Frame your people and the guards on show: ease the focus and distance there.
+func _follow(delta: float) -> void:
+	var pts: Array = []
+	for a in fight.squad:
+		if a.state != "dead":
+			pts.append(a.global_position)
+	for e in fight.enemies:
+		if e.state == "ok" and seen(e):
+			pts.append(e.global_position)
+	if pts.is_empty():
+		return
+	var c := Vector3.ZERO
+	for p in pts:
+		c += p
+	c /= float(pts.size())
+	var r := 0.0
+	for p in pts:
+		r = maxf(r, Vector2(p.x - c.x, p.z - c.z).length())
+	var k := 1.0 - exp(-2.2 * delta)
+	focus = focus.lerp(Vector3(c.x, 0.0, c.z), k)
+	dist = lerpf(dist, clampf(r * 2.1 + 13.0, 15.0, 48.0), k)
+
+
 func pan(delta_px: Vector2, img_size: Vector2) -> void:
+	follow = false
 	var k := dist * 0.0028 * (480.0 / maxf(img_size.x, 1.0))
 	var right := cam.global_basis.x
 	var up := Vector3(-cam.global_basis.z.x, 0, -cam.global_basis.z.z).normalized()
@@ -106,6 +138,7 @@ func pan(delta_px: Vector2, img_size: Vector2) -> void:
 
 
 func zoom(steps: float) -> void:
+	follow = false
 	dist = clampf(dist * pow(0.88, steps), 6.0, 70.0)
 
 
@@ -130,6 +163,9 @@ func tick(delta: float) -> void:
 		var layers := Level.LAYER_ENEMY | (Level.LAYER_SEEN if shown else 0)
 		for v in _enemy_vis[e]:
 			(v as VisualInstance3D).layers = layers
+	if follow and mode != "drone":
+		_follow(delta)
+	yaw = lerpf(yaw, _yaw_to, 1.0 - exp(-8.0 * delta))
 	var basis: Basis
 	var d := dist
 	if mode == "drone":
@@ -138,7 +174,7 @@ func tick(delta: float) -> void:
 		d = dist * 1.25
 		cam.fov = 38.0
 	else:
-		basis = Basis(Vector3.UP, YAW) * Basis(Vector3.RIGHT, PITCH)
+		basis = Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, PITCH)
 		cam.fov = 46.0
 	shake = maxf(0.0, shake - delta * 1.6)
 	var jolt := Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * shake * shake * 0.6

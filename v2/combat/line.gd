@@ -402,7 +402,7 @@ func draw(ci: CanvasItem, ov, img: Rect2, cols: Array, show_gaps := true) -> voi
 				arc.append(to.call(c + Vector3(sin(ang), 0, cos(ang)) * GAP_R))
 			if Array(arc).any(func(p: Vector2) -> bool: return p.x < -9000):
 				continue
-			ci.draw_polyline(arc, Color(0.95, 0.25, 0.2, 0.85), 3.0)
+			ci.draw_polyline(arc, Color(0.86, 0.27, 0.22, 0.6), 2.0)
 			if i == _gaps[0]:
 				var lp: Vector2 = to.call(c + d0 * (GAP_R + 1.5))
 				if lp.x > -9000:

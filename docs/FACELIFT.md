@@ -120,3 +120,8 @@ articles (shake, flashes, floating text). The rules we use:
 - **Title + plan sheet:** the title is ivory on night with five main buttons; the test fights and toys sit in
   their own list behind "Test fights and toys >". On the plan sheet your picks and GO are copper (red is
   only for them and danger). The PC (HEARTH) already had petrol/ivory/copper and stays as it is.
+- **Fight camera:** the overview now frames your people and the guards you've seen on its own (eases in
+  each frame); dragging or zooming takes over until the next beat starts or ends. Q/E turn the model, as in
+  the garage. The line's red GAP ring is thinner; the key hints hide during set-up.
+- **Juice on every button:** Kit buttons grow a touch and warm on hover and dip when pressed (a 0.12 s
+  tween). The day-job cards draw a copper line picture of the work until the real photos exist.
