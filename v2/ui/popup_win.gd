@@ -32,7 +32,7 @@ func _draw() -> void:
 	_buttons = []
 	draw_rect(Rect2(Vector2(2, 2), size), Color(0, 0, 0, 0.35))          # a drop shadow
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0.05, 0.05, 0.05, 0.97))
-	draw_rect(Rect2(0, 0, size.x, BAR), Color(0.16, 0.15, 0.13))
+	draw_rect(Rect2(0, 0, size.x, BAR), Color(0.117, 0.154, 0.169))
 	draw_rect(Rect2(Vector2.ZERO, size), accent, false, 1.0)
 	Pal.text(self, Vector2(5, 2), title, 8, Color(0.9, 0.87, 0.78), HORIZONTAL_ALIGNMENT_LEFT, size.x - 30)
 	for k in 3:                                                         # the grip
@@ -45,7 +45,7 @@ func button(r: Rect2, label: String, id: String, primary := true) -> void:
 	var hov := r.has_point(get_local_mouse_position())
 	var c := accent if primary else Color(0.35, 0.34, 0.31)
 	draw_rect(r, c.lightened(0.15) if hov else c)
-	Pal.text(self, r.position + Vector2(0, (r.size.y - 10) * 0.5), label, 8, Color(0.08, 0.07, 0.06) if primary else Color(0.92, 0.9, 0.84), HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+	Pal.text(self, r.position + Vector2(0, (r.size.y - 10) * 0.5), label, 8, Color(0.056, 0.0735, 0.0805) if primary else Color(0.92, 0.9, 0.84), HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
 	_buttons.append([r, id])
 
 

@@ -2,23 +2,25 @@ extends RefCounted
 ## v2 look: White Knuckle darkness + the user's GPT sheets (2026-11-22 face-lift): warm near-black panels,
 ## thin amber frames, cream caps, boxed title tags, amber step dots, corner brackets and callouts.
 
-const BG := Color(0.05, 0.035, 0.06)
-const DESK := Color(0.09, 0.07, 0.09)
+# Face-lift F1 (2026-12-12): the old names now all map onto the five colours below (night, ivory, copper,
+# signal red, ok green) so every screen that still uses them changes at once.
+const BG := Color(0.05, 0.065, 0.072)
+const DESK := Color(0.078, 0.106, 0.118)
 const SCREEN := Color(0.075, 0.03, 0.04)
 const SCREEN_LINE := Color(0.45, 0.1, 0.09)
 const PHOS := Color(1.0, 0.36, 0.26)
-const TEXT := Color(0.94, 0.88, 0.76)
-const DIM := Color(0.62, 0.55, 0.46)
-const METAL := Color(0.2, 0.16, 0.12)
-const METAL_D := Color(0.12, 0.095, 0.075)
-const METAL_L := Color(0.42, 0.33, 0.22)
-const BRASS := Color(0.86, 0.6, 0.26)
+const TEXT := Color(0.91, 0.88, 0.8)
+const DIM := Color(0.62, 0.62, 0.58)
+const METAL := Color(0.16, 0.2, 0.21)
+const METAL_D := Color(0.1, 0.13, 0.14)
+const METAL_L := Color(0.36, 0.43, 0.44)
+const BRASS := Color(0.85, 0.55, 0.28)
 const CHIPS := Color(0.32, 0.64, 1.0)
-const MULT := Color(1.0, 0.32, 0.26)
+const MULT := Color(0.86, 0.27, 0.22)
 const LAMP_OFF := Color(0.18, 0.1, 0.08)
-const AMBER := Color(1.0, 0.72, 0.22)
-const GREEN := Color(0.5, 1.0, 0.42)
-const PAPER := Color(0.87, 0.82, 0.69)
+const AMBER := Color(0.95, 0.66, 0.34)
+const GREEN := Color(0.55, 0.74, 0.58)
+const PAPER := Color(0.91, 0.88, 0.8)
 # The face-lift's five colours (docs/FACELIFT.md, 2026-12-12): every new screen uses only these.
 const NIGHT := Color(0.078, 0.106, 0.118)        # #141B1E: the dark
 const NIGHT_L := Color(0.13, 0.17, 0.18)
@@ -153,7 +155,7 @@ static func callout(ci: CanvasItem, at: Vector2, s: String, box_pos: Vector2, si
 	var edge := Vector2(clampf(at.x, r.position.x, r.end.x), r.end.y if at.y > r.end.y else r.position.y)
 	ci.draw_line(edge, at, AMBER, 1.0)
 	ci.draw_circle(at, 2.0, AMBER)
-	ci.draw_rect(r, Color(0.07, 0.05, 0.04, 0.92))
+	ci.draw_rect(r, Color(0.06, 0.08, 0.09, 0.92))
 	ci.draw_rect(r, AMBER, false, 1.0)
 	text(ci, r.position + Vector2(5, 3), s, size, TEXT)
 
@@ -162,7 +164,7 @@ static func callout(ci: CanvasItem, at: Vector2, s: String, box_pos: Vector2, si
 static func dots(ci: CanvasItem, right_top: Vector2, n: int, on: int, rad := 3.0) -> void:
 	for i in n:
 		var c := right_top + Vector2(-(n - 1 - i) * (rad * 2 + 3) - rad, rad)
-		ci.draw_circle(c, rad, AMBER if i < on else Color(0.25, 0.18, 0.12))
+		ci.draw_circle(c, rad, AMBER if i < on else Color(0.2, 0.24, 0.25))
 		ci.draw_arc(c, rad, 0, TAU, 10, Color(0, 0, 0, 0.6), 1.0)
 
 
@@ -170,7 +172,7 @@ static func dots(ci: CanvasItem, right_top: Vector2, n: int, on: int, rad := 3.0
 static func tag(ci: CanvasItem, pos: Vector2, s: String, size := 10) -> Rect2:
 	var f := font()
 	var r := Rect2(pos, Vector2(f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x + 12, size + 8))
-	ci.draw_rect(r, Color(0.07, 0.05, 0.04, 0.95))
+	ci.draw_rect(r, Color(0.06, 0.08, 0.09, 0.95))
 	ci.draw_rect(r, BRASS, false, 1.0)
 	text(ci, r.position + Vector2(6, 4), s, size, TEXT)
 	return r

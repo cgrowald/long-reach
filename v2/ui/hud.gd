@@ -97,7 +97,7 @@ func _draw() -> void:
 				sw = maxf(sw, f.get_string_size(str(row["text"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x + f.get_string_size(str(row["tag"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 7).x + 30)
 			var sr := Rect2(Vector2(p.x, p.y + 30), Vector2(maxf(sw, tw), 8 + rows.size() * 13))
 			sr.position = sr.position.clamp(Vector2(2, 40), size - sr.size - Vector2(2, 2))
-			draw_rect(sr, Color(0.09, 0.07, 0.05, 0.95))
+			draw_rect(sr, Color(0.056, 0.0735, 0.0805, 0.95))
 			draw_rect(sr, Pal.BRASS, false, 1.0)
 			for k in rows.size():
 				var row: Dictionary = rows[k]
@@ -106,7 +106,7 @@ func _draw() -> void:
 				var tg := str(row["tag"])
 				var tgw := f.get_string_size(tg, HORIZONTAL_ALIGNMENT_LEFT, -1, 7).x + 8
 				var tgr := Rect2(Vector2(sr.end.x - tgw - 4, y), Vector2(tgw, 11))
-				draw_rect(tgr, Pal.BRASS if row["ok"] else Color(0.25, 0.2, 0.15))
+				draw_rect(tgr, Pal.BRASS if row["ok"] else Color(0.16, 0.21, 0.23))
 				Pal.text(self, tgr.position + Vector2(0, 1), tg, 7, Pal.METAL_D if row["ok"] else Pal.TEXT, HORIZONTAL_ALIGNMENT_CENTER, tgw)
 	# Bottom hint line.
 	if show_hints and hint_line != "":

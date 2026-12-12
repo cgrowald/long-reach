@@ -136,7 +136,7 @@ func _draw() -> void:
 			enabled = false
 		var r := Rect2(cl.position.x + 8, y0 + i * 40, cl.size.x - 16, 36)
 		var hov := r.has_point(hover) and enabled
-		draw_rect(r, Color(0.22, 0.17, 0.12) if hov else Color(0.16, 0.12, 0.09))
+		draw_rect(r, Color(0.136, 0.179, 0.196) if hov else Color(0.0987, 0.13, 0.142))
 		draw_rect(r, Pal.BRASS if enabled else Pal.METAL, false, 1.0)
 		draw_string(Pal.bold(), r.position + Vector2(6, 12), str(c["name"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Pal.BRASS if enabled else Pal.DIM)
 		draw_multiline_string(Pal.font(), r.position + Vector2(6, 22), str(c["text"]) if enabled or id != "leverage" else "Needs DIRT on them (a hack).", HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 12, 7, 2, Pal.TEXT if enabled else Pal.DIM)

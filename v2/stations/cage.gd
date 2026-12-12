@@ -620,7 +620,7 @@ func _draw_portraits(st) -> void:
 		var head: String = str(Loadout.to_fighter(st, q).get("head", ""))
 		Face.draw(self, r, str(q.get("face", q["name"])), head, not alive, int(q.get("injury_days", 0)) > 0)
 		var hov := r.has_point(_hover) and alive
-		draw_rect(r, Pal.AMBER if i == sel else (Color(LINE, 0.9) if hov else Color(0.3, 0.27, 0.22)), false, 2.0 if i == sel else 1.0)
+		draw_rect(r, Pal.AMBER if i == sel else (Color(LINE, 0.9) if hov else Color(0.211, 0.277, 0.303)), false, 2.0 if i == sel else 1.0)
 		var first := str(q["name"]).split(" ")[0]
 		draw_rect(Rect2(r.position.x, r.end.y - 9, r.size.x, 9), Color(0, 0, 0, 0.7))
 		Pal.text(self, Vector2(r.position.x, r.end.y - 9), first.substr(0, 7), 6, Pal.TEXT if alive else Pal.DIM, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
@@ -667,7 +667,7 @@ func _draw_stash(st, p: Dictionary) -> void:
 		var e: Dictionary = entries[i]
 		var hov := r.has_point(_hover)
 		var held: bool = not _holding.is_empty() and str(_holding.get("gear", "")) == e["gear"] and (not e.has("item") or int(_holding.get("item", -1)) == int(e["item"]["id"]))
-		draw_rect(r, Color(0.1, 0.1, 0.09) if not hov else Color(0.16, 0.14, 0.1))
+		draw_rect(r, Color(0.1, 0.1, 0.09) if not hov else Color(0.107, 0.14, 0.153))
 		draw_rect(r, Pal.GREEN if held else (Pal.AMBER if hov else Color(LINE, 0.45)), false, 1.0)
 		_icon(e["gear"], r.grow(-5), Color(0.82, 0.77, 0.65))
 		if e["kind"] == "supply":

@@ -252,7 +252,7 @@ const HOUSE_D := Color(0.14, 0.11, 0.08)
 
 
 func _draw() -> void:
-	draw_rect(Rect2(Vector2.ZERO, size), Color(0.07, 0.055, 0.045))
+	draw_rect(Rect2(Vector2.ZERO, size), Color(0.0453, 0.0595, 0.0652))
 	# warm lamp pool
 	for k in 6:
 		draw_circle(size * Vector2(0.45, 0.45), 260.0 - k * 36.0, Color(1.0, 0.6, 0.2, 0.025))

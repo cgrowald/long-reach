@@ -41,6 +41,7 @@ var _msg_t := 0.0
 var _t := 0.0
 var _btns: Array = []
 var _zoom := 1.0
+var _cam_d := 54.0               # face-lift: how far back the perspective camera sits
 
 
 func _ready() -> void:
@@ -63,8 +64,8 @@ func _ready() -> void:
 	if mode == "walk":
 		_patrols()
 	cam = Camera3D.new()
-	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
-	cam.size = 34.0
+	cam.fov = 35.0                   # face-lift: the same angled perspective "diorama" camera as the garage and fights
+	_cam_d = 74.0
 	world.add_child(cam)
 	hud = Control.new()
 	hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -81,10 +82,11 @@ func _ready() -> void:
 func _environment() -> void:
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color(0.03, 0.035, 0.06)
+	env.background_color = Color(0.05, 0.065, 0.072)
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.32, 0.38, 0.55)
-	env.ambient_light_energy = 0.55
+	env.ambient_light_color = Color(0.42, 0.48, 0.58)
+	env.ambient_light_energy = 0.8
+	env.tonemap_exposure = 1.2
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.glow_enabled = true
 	env.glow_intensity = 0.6
@@ -361,7 +363,7 @@ func _draw_garrisons(s: Vector2) -> void:
 			continue
 		any = true
 		var row := Rect2(r.position.x + 10, y, r.size.x - 20, 26)
-		hud.draw_rect(row, Color(0.12, 0.1, 0.09))
+		hud.draw_rect(row, Color(0.0827, 0.108, 0.119))
 		var bar := int(Town.dstate(state, did)["bar"])
 		Pal.text(hud, row.position + Vector2(8, 3), str(d["name"]), 9, Color.html(str(d["colours"][1])).lightened(0.3))
 		Pal.text(hud, row.position + Vector2(8, 14), "%d holding (%d armed)   strength %.1f   hold %d%%" % [Town.garrison(state, did), mini(Town.garrison(state, did), Town.arms(state, did)), Town.strength(state, did), bar], 7, Pal.TEXT)
@@ -595,16 +597,16 @@ func _physics_process(delta: float) -> void:
 	hud.queue_redraw()
 
 func _place_camera(delta: float) -> void:
-	var want := 215.0 if overview else 34.0
-	cam.size = lerpf(cam.size, want, minf(1.0, delta * 5.0))
+	var want := 290.0 if overview else 74.0
+	_cam_d = lerpf(_cam_d, want, minf(1.0, delta * 5.0))
 	var focus := me.position
 	if overview:
 		focus = Vector3((L["size"] as Rect2).get_center().x, 0, (L["size"] as Rect2).get_center().y)
-	var target := focus + CAM_OFF
+	var off := (CAM_OFF.normalized().lerp(Vector3(0, 1, 0.3).normalized(), clampf((_cam_d - 74.0) / 200.0, 0.0, 1.0))).normalized() * _cam_d
+	var target := focus + off
 	cam.position = cam.position.lerp(target, minf(1.0, delta * 6.0)) if delta < 1.0 else target
-	cam.look_at(cam.position - CAM_OFF, Vector3.UP)
-	cam.far = 400.0
-	cam.far = 400.0
+	cam.look_at(cam.position - off, Vector3.UP)
+	cam.far = 800.0
 
 
 func _unhandled_key_input(e: InputEvent) -> void:
@@ -717,14 +719,17 @@ func _draw_hud() -> void:
 				label = "The citadel"
 			"post":
 				label = "E: the garrisons"
-		var pr := Rect2(s.x * 0.5 - 150, s.y - 58, 300, 18)
-		hud.draw_rect(pr, Color(0.05, 0.04, 0.05, 0.85))
+		var pw := clampf(label.length() * 6.0 + 24.0, 120.0, 300.0)
+		var pr := Rect2(s.x * 0.5 - pw * 0.5, s.y - 52, pw, 18)
+		hud.draw_rect(pr, Color(Pal.NIGHT, 0.92))
+		hud.draw_rect(Rect2(pr.position, Vector2(3, pr.size.y)), Pal.COPPER)
 		Pal.text(hud, pr.position + Vector2(0, 4), label, 9, Pal.AMBER, HORIZONTAL_ALIGNMENT_CENTER, pr.size.x)
 	if _msg_t > 0.0:
 		var a := minf(1.0, _msg_t)
-		var mr := Rect2(s.x * 0.5 - 230, s.y - 92, 460, 28)
-		hud.draw_rect(mr, Color(0.05, 0.04, 0.05, 0.85 * a))
-		Pal.wrap(hud, mr.position + Vector2(8, 4), _msg, 8, Color(Pal.TEXT, a), mr.size.x - 16, 2)
+		var mw := clampf(_msg.length() * 5.0 + 20.0, 120.0, 460.0)
+		var mr := Rect2(s.x * 0.5 - mw * 0.5, 46, mw, 18 if _msg.length() * 5.0 < 440.0 else 28)
+		hud.draw_rect(mr, Color(Pal.IVORY, 0.94 * a))
+		Pal.wrap(hud, mr.position + Vector2(8, 4), _msg, 8, Color(Pal.NIGHT, a), mr.size.x - 16, 2)
 	Pal.text(hud, Vector2(0, s.y - 16), "WASD walk    Shift run    E use    G garrisons    Tab whole map    Esc %s" % ("home" if mode == "plan" else "cut home"), 7, Pal.DIM, HORIZONTAL_ALIGNMENT_CENTER, s.x)
 	if phase == "caught":
 		_draw_caught(s)
@@ -788,7 +793,7 @@ func _draw_yard(s: Vector2) -> void:
 		var o: Dictionary = list[i]
 		var cr := Rect2(r.position.x + 10 + (i % 3) * (cw + 2), r.position.y + 20 + (i / 3) * 52, cw - 4, 48)
 		var sold: bool = o["sold"]
-		hud.draw_rect(cr, Color(0.2, 0.15, 0.11) if not sold else Color(0.13, 0.1, 0.08))
+		hud.draw_rect(cr, Color(0.123, 0.161, 0.176) if not sold else Color(0.0827, 0.108, 0.119))
 		Pal.text(hud, cr.position + Vector2(6, 4), str(o.get("stall", "")), 7, Pal.DIM)
 		Pal.text(hud, cr.position + Vector2(6, 15), "%s  x%d" % [o["name"], int(o["qty"])], 8, Pal.TEXT)
 		if str(o.get("tell", "")) != "":

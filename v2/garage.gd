@@ -117,9 +117,9 @@ func refresh() -> void:
 	elif game.state.hours_left() <= 0.01:
 		hud.hint_line = "It's late. Go inside and sleep (the house door, where you came in)."
 	elif world.marked != "":
-		hud.hint_line = "Go to the glowing %s and press E." % str(Content.station(world.marked).get("name", "")).to_lower()
+		hud.hint_line = "Click the glowing %s." % str(Content.station(world.marked).get("name", "")).to_lower()
 	else:
-		hud.hint_line = "What's next: the TONIGHT board by the roller door.   WASD walk   E / click: use   Esc: pause"
+		hud.hint_line = "What's next: the TONIGHT board by the roller door.   Click: use   Q/E or A/D: turn   Wheel: zoom   Esc: pause"
 
 
 func toast(s: String) -> void:
@@ -159,6 +159,9 @@ func _walking() -> bool:
 
 
 func _input(event: InputEvent) -> void:
+	if world.diorama:
+		_diorama_input(event)
+		return
 	if not _walking() or Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		return
 	if event is InputEventMouseMotion:
@@ -168,6 +171,30 @@ func _input(event: InputEvent) -> void:
 		if event.button_index == MOUSE_BUTTON_LEFT:
 			use()
 		get_viewport().set_input_as_handled()
+
+
+## Face-lift F5: the diorama. The mouse points, a click uses, Q/E turn the model, the wheel zooms.
+func _diorama_input(event: InputEvent) -> void:
+	if not _walking():
+		return
+	if event is InputEventMouseButton and event.pressed:
+		if event.button_index == MOUSE_BUTTON_LEFT and world.hovered != "":
+			use()
+			get_viewport().set_input_as_handled()
+		elif event.button_index == MOUSE_BUTTON_WHEEL_UP:
+			world.zoom_view(0.9)
+		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			world.zoom_view(1.1)
+	elif event is InputEventKey and event.pressed and not event.echo:
+		if event.physical_keycode == KEY_Q:
+			world.turn_view(-1)
+		elif event.physical_keycode == KEY_E and world.hovered == "":
+			world.turn_view(1)
+
+
+func _mouse_3d() -> Vector2:
+	var mp := view.ui.get_local_mouse_position() as Vector2
+	return PixelView.to_3d(view.ui, world.camera, mp)
 
 
 func _on_catcher_input(event: InputEvent) -> void:
@@ -256,7 +283,7 @@ func guide(id: String) -> void:
 	if s.is_empty():
 		return
 	world.guide_to(id)
-	toast("%s: walk over and press E." % s.get("name", id))
+	toast("%s: it's glowing. Click it." % s.get("name", id))
 	game.sfx.play("tick_004", 0.6, -12.0)
 	refresh()
 
@@ -384,16 +411,22 @@ func _process(delta: float) -> void:
 	var walking := _walking()
 	world.walk_enabled = walking
 	hud.dot = screen == null and not _overlay_open() and _pending == ""
-	var want := Input.MOUSE_MODE_CAPTURED if walking and get_window().has_focus() else Input.MOUSE_MODE_VISIBLE
+	var want := Input.MOUSE_MODE_CAPTURED if walking and get_window().has_focus() and not world.diorama else Input.MOUSE_MODE_VISIBLE
 	if Input.mouse_mode != want and DisplayServer.get_name() != "headless":
 		Input.mouse_mode = want
+	if world.diorama:
+		hud.dot = false
+		hands.visible = screen != null       # the first-person hands only belong at a bench
 	if walking and not world.is_moving():
-		_hover(world.aim())
+		_hover(world.mouse_aim(_mouse_3d()) if world.diorama else world.aim())
 		_hover_card()
 	elif world.hovered != "" and screen == null and _pending == "":
 		_hover("")
 	if world.hovered != "":
-		hud.hover_pos = (hud.size * 0.5).floor() + Vector2(6, 0)    # the tag sits beside the centre dot
+		if world.diorama:
+			hud.hover_pos = (view.ui.get_local_mouse_position() as Vector2).floor() + Vector2(8, 0)
+		else:
+			hud.hover_pos = (hud.size * 0.5).floor() + Vector2(6, 0)    # the tag sits beside the centre dot
 
 
 func _exit_tree() -> void:

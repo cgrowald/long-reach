@@ -108,3 +108,12 @@ articles (shake, flashes, floating text). The rules we use:
   a big copper GO button; the phase banner top centre. Fighters on the map: a ring at the feet + a number
   badge (name only for the one selected). The report is a paper card with a DONE / FAILED stamp.
   Bots run headless in real time (beats are off headless), so the rules underneath are unchanged.
+- **F5 garage (2026-12-12):** the garage is a cut-away diorama: no walking, an orbit camera from above at
+  50 degrees; Q/E (or A/D) turn it, the wheel zooms, the mouse points, a click uses. The ceiling, beams and
+  the walls facing you hide; they come back while you're leaned in at a bench. No fog, no dither, a dark
+  table under the model. First-person hands only at a bench.
+- **F1 palette pass:** the old palette names (BG, TEXT, DIM, BRASS, AMBER, MULT, GREEN, PAPER, METAL*) now
+  map onto the five colours, Kit's theme (panels, buttons, sliders) is night + copper, and warm-brown UI
+  fills across v2/ui, stations, map, PC apps and combat were cooled to the night colour (cork stays cork).
+- **F6 town (first pass):** the town map uses the same perspective angled camera (no more flat ortho), a
+  lighter night, message boxes as small ivory slips at the top. Walking (the curfew sneak) stays for now.

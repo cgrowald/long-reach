@@ -11,7 +11,7 @@ static func theme() -> Theme:
 		return _theme
 	var t: Theme = Pal.theme().duplicate()
 	var panel := StyleBoxFlat.new()
-	panel.bg_color = Color(0.075, 0.058, 0.045, 0.97)
+	panel.bg_color = Color(0.078, 0.106, 0.118, 0.97)
 	panel.border_color = Pal.BRASS
 	panel.set_border_width_all(1)
 	panel.set_content_margin_all(6)
@@ -21,8 +21,8 @@ static func theme() -> Theme:
 	t.set_color("font_color", "Label", Pal.TEXT)
 	t.set_font_size("font_size", "Label", 10)
 	var n: StyleBoxFlat = t.get_stylebox("normal", "Button").duplicate()
-	n.bg_color = Color(0.13, 0.1, 0.075)
-	n.border_color = Color(0.55, 0.4, 0.2)
+	n.bg_color = Color(0.13, 0.17, 0.18)
+	n.border_color = Color(0.85, 0.55, 0.28, 0.55)
 	n.set_content_margin_all(3)
 	n.content_margin_left = 6
 	n.content_margin_right = 6
@@ -30,7 +30,7 @@ static func theme() -> Theme:
 	h.content_margin_left = 6
 	h.content_margin_right = 6
 	h.border_color = Pal.AMBER
-	h.bg_color = Color(0.22, 0.16, 0.1)
+	h.bg_color = Color(0.2, 0.25, 0.26)
 	var p: StyleBoxFlat = t.get_stylebox("pressed", "Button").duplicate()
 	p.bg_color = Pal.BRASS
 	p.content_margin_left = 6
@@ -46,7 +46,7 @@ static func theme() -> Theme:
 	t.set_color("font_disabled_color", "Button", Pal.DIM.darkened(0.3))
 	# Sliders and toggles.
 	var track := StyleBoxFlat.new()
-	track.bg_color = Color(0.03, 0.03, 0.035)
+	track.bg_color = Color(0.04, 0.05, 0.055)
 	track.border_color = Pal.METAL_D
 	track.set_border_width_all(1)
 	track.content_margin_top = 3
@@ -72,11 +72,11 @@ static func theme() -> Theme:
 	t.set_constant("separation", "VBoxContainer", 3)
 	t.set_constant("separation", "HBoxContainer", 4)
 	var sc_track := StyleBoxFlat.new()
-	sc_track.bg_color = Color(0.1, 0.075, 0.055)
+	sc_track.bg_color = Color(0.1, 0.13, 0.14)
 	sc_track.content_margin_left = 3
 	sc_track.content_margin_right = 3
 	var sc_grab := StyleBoxFlat.new()
-	sc_grab.bg_color = Color(0.55, 0.4, 0.2)
+	sc_grab.bg_color = Color(0.85, 0.55, 0.28, 0.6)
 	var sc_hot := sc_grab.duplicate() as StyleBoxFlat
 	sc_hot.bg_color = Pal.BRASS
 	t.set_stylebox("scroll", "VScrollBar", sc_track)
@@ -132,7 +132,7 @@ static func panel(parent: Control, title: String, min_size := Vector2(180, 0)) -
 static func title_tag(text: String, size := 11) -> Control:
 	var pc := PanelContainer.new()
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.1, 0.075, 0.055)
+	sb.bg_color = Color(0.1, 0.13, 0.14)
 	sb.border_color = Pal.BRASS
 	sb.set_border_width_all(1)
 	sb.content_margin_left = 6
@@ -184,7 +184,7 @@ static func row(parent: Control) -> HBoxContainer:
 ## Dark full-screen backdrop that eats clicks.
 static func dim(parent: Control, alpha := 0.55) -> ColorRect:
 	var r := ColorRect.new()
-	r.color = Color(0.02, 0.01, 0.03, alpha)
+	r.color = Color(0.02, 0.03, 0.035, alpha)
 	r.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	parent.add_child(r)
 	return r

@@ -14,7 +14,7 @@ func build() -> void:
 	bezel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	bezel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bezel.draw.connect(func() -> void:
-		bezel.draw_rect(Rect2(Vector2.ZERO, size), Color(0.16, 0.15, 0.14))
+		bezel.draw_rect(Rect2(Vector2.ZERO, size), Color(0.12, 0.158, 0.172))
 		bezel.draw_rect(Rect2(Vector2.ONE * (BEZEL - 1), size - Vector2.ONE * (BEZEL - 1) * 2), Color(0.05, 0.05, 0.05), false, 1.0))
 	add_child(bezel)
 	desktop = Desktop.new()

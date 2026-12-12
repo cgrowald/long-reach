@@ -250,7 +250,7 @@ func _process(delta: float) -> void:
 
 func _draw() -> void:
 	var top := Rect2(Vector2(10, 8), Vector2(size.x - 20, 36))
-	draw_rect(top, Color(0.075, 0.058, 0.045, 0.94))
+	draw_rect(top, Color(0.0475, 0.0623, 0.0682, 0.94))
 	draw_rect(top, Pal.BRASS, false, 1.0)
 	var tg := Pal.tag(self, top.position + Vector2(5, 4), "THE BOX", 10)
 	Pal.text(self, Vector2(tg.end.x + 10, top.position.y + 4), "External. HEARTH can't see it. Jobs run from the PC (Jobs app).", 9, Pal.TEXT)

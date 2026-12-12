@@ -192,7 +192,7 @@ func _draw_plan(c: Control) -> void:
 	_grain(c, Rect2(Vector2.ZERO, sz), seed_s)
 	# dog-eared corner
 	var k := 14.0
-	c.draw_colored_polygon(PackedVector2Array([Vector2(sz.x - k, 0), Vector2(sz.x, 0), Vector2(sz.x, k)]), Color(0.08, 0.06, 0.05))
+	c.draw_colored_polygon(PackedVector2Array([Vector2(sz.x - k, 0), Vector2(sz.x, 0), Vector2(sz.x, k)]), Color(0.0507, 0.0665, 0.0728))
 	c.draw_colored_polygon(PackedVector2Array([Vector2(sz.x - k, 0), Vector2(sz.x, k), Vector2(sz.x - k, k)]), CREAM.darkened(0.12))
 	# header: the Bureau's slash logo
 	for i in 2:
@@ -385,7 +385,7 @@ func _draw_people_id(c: Control) -> void:
 	_stamp(c, Vector2(sz.x - 66, 40), "DETAINED", 13, -0.14)
 	# laminate gloss and a corner lifting
 	c.draw_colored_polygon(PackedVector2Array([Vector2(sz.x * 0.55, 0), Vector2(sz.x * 0.72, 0), Vector2(sz.x * 0.4, sz.y), Vector2(sz.x * 0.23, sz.y)]), Color(1, 1, 1, 0.07))
-	c.draw_colored_polygon(PackedVector2Array([Vector2(sz.x - 16, sz.y), Vector2(sz.x, sz.y - 16), Vector2(sz.x, sz.y)]), Color(0.1, 0.08, 0.06))
+	c.draw_colored_polygon(PackedVector2Array([Vector2(sz.x - 16, sz.y), Vector2(sz.x, sz.y - 16), Vector2(sz.x, sz.y)]), Color(0.064, 0.084, 0.092))
 	# their queue ticket, tucked under the corner
 	var tr := Rect2(sz.x - 74, sz.y - 42, 62, 36)
 	c.draw_set_transform(tr.get_center(), 0.12, Vector2.ONE)
@@ -429,7 +429,7 @@ func _draw_bureau_id(c: Control) -> void:
 	c.draw_rect(chip, Color(0.62, 0.6, 0.55))
 	c.draw_line(chip.position + Vector2(0, 13), chip.end - Vector2(0, 13), Color(0.4, 0.38, 0.34), 1.0)
 	c.draw_line(chip.position + Vector2(16, 0), chip.position + Vector2(16, 26), Color(0.4, 0.38, 0.34), 1.0)
-	c.draw_rect(chip, Color(0.3, 0.3, 0.28), false, 1.0)
+	c.draw_rect(chip, Color(0.235, 0.308, 0.337), false, 1.0)
 	var hol := Rect2(sz.x - 66, 116, 46, 22)
 	for i in 12:
 		var hue := fmod(i / 12.0 + _t * 0.08, 1.0)

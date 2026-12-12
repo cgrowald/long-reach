@@ -626,7 +626,7 @@ func fighter_result(a) -> Dictionary:
 ## On the op report: what's coming home (it lands when you press Back home).
 func _draw_haul(ci: CanvasItem, sz: Vector2) -> void:
 	var r := Rect2(54, sz.y * 0.5 + 40, sz.x - 108, 92)
-	ci.draw_rect(r, Color(0.08, 0.07, 0.06, 0.95))
+	ci.draw_rect(r, Color(0.056, 0.0735, 0.0805, 0.95))
 	ci.draw_rect(r, Pal.BRASS, false, 1.0)
 	ci.draw_string(Pal.bold(), r.position + Vector2(8, 13), "THE HAUL", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Pal.BRASS)
 	var y := r.position.y + 26

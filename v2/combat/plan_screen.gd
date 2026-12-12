@@ -140,7 +140,7 @@ func _unhandled_key_input(e: InputEvent) -> void:
 func _draw_sheet() -> void:
 	_hits.clear()
 	var s := sheet.size
-	sheet.draw_rect(Rect2(Vector2.ZERO, s), Color(0.06, 0.05, 0.045))
+	sheet.draw_rect(Rect2(Vector2.ZERO, s), Color(0.0413, 0.0542, 0.0594))
 	var w := minf(s.x - 24.0, 640.0)
 	var r := Rect2(Vector2((s.x - w) * 0.5, 10), Vector2(w, s.y - 20))
 	# the paper, a little crooked shadow under it

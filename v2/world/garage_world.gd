@@ -36,6 +36,17 @@ var base_fov := 70.0
 var title_mode := false          # slow drift for the title screen
 var walk_enabled := false        # the garage turns walking on when no screen or menu is up
 var move_override := Vector2.ZERO   # tests: walk without keys (x = strafe right, y = forward)
+# Face-lift F5 (docs/FACELIFT.md): THE DIORAMA. No walking: the garage is a cut-away model seen from above at an
+# angle. Q/E turn it, the wheel zooms, the mouse points, a click uses. The ceiling and the walls nearest you
+# hide so you look in; leaning into a station still glides the camera in close.
+var diorama := true
+var orb_yaw := 0.55
+var orb_pitch := deg_to_rad(50.0)
+var orb_dist := 9.8
+var _orb_yaw_to := 0.55
+var _orb_dist_to := 9.8
+var _cut_walls := {}             # wall node -> outward normal (Godot xz)
+var _cut_top: Array = []         # the ceiling and its beams: always hidden in the diorama
 
 var _stations: Dictionary = {}   # id -> station def (not hidden)
 var _meshes: Dictionary = {}     # station id -> Array[MeshInstance3D]
@@ -79,6 +90,7 @@ func setup() -> void:
 	add_child(garage)
 	KindLook.apply(garage)
 	_environment()
+	_cut_setup(garage)
 	_bodies(garage)
 	_bulbs(garage)
 	boards = GarageBoards.new()
@@ -118,6 +130,17 @@ func _environment() -> void:
 	e.fog_enabled = true
 	e.fog_light_color = Color(0.2, 0.12, 0.07)
 	e.fog_density = 0.012
+	if diorama and not title_mode:   # face-lift: a lit model on a dark table, no haze between you and it
+		e.background_color = Color(0.05, 0.07, 0.08)
+		e.fog_enabled = false
+		e.ambient_light_energy = 0.85
+		e.tonemap_exposure = 1.45
+		var key := DirectionalLight3D.new()       # one soft moon-ish key so the cut walls read as shapes
+		key.light_color = Color(0.85, 0.82, 0.95)
+		key.light_energy = 0.35
+		key.rotation = Vector3(deg_to_rad(-60), deg_to_rad(35), 0)
+		key.shadow_enabled = true
+		add_child(key)
 	env.environment = e
 	add_child(env)
 	_omni(Color(1.0, 0.66, 0.36), 2.2, 3.6, [-3.75, -4.2, 1.3], true)     # the kitchen through the house door
@@ -195,6 +218,10 @@ func _post_quad() -> void:
 	_post.shader = DITHER
 	_post.set_shader_parameter("shadow_tint", Vector3(0.07, 0.045, 0.02))    # warm shadows, not bruise purple (B4)
 	_post.set_shader_parameter("vignette", 0.4)
+	if diorama:                      # face-lift: sharp, no banding or dither (the shader still does flash/darken)
+		_post.set_shader_parameter("levels", 256.0)
+		_post.set_shader_parameter("dither_amount", 0.0)
+		_post.set_shader_parameter("vignette", 0.25)
 	q.material_override = _post
 	q.extra_cull_margin = 16384.0
 	q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -451,13 +478,15 @@ func _eye_transform() -> Transform3D:
 		var yaw := atan2(-d.x, -d.z) + sin(_time * 0.06) * 0.55
 		var pitch := atan2(d.y, Vector2(d.x, d.z).length())
 		return Transform3D(Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, pitch), p)
+	if diorama:
+		return _orbit_transform()
 	var basis := Basis(Vector3.UP, _yaw) * Basis(Vector3.RIGHT, _pitch)
 	var bob := Vector3(0, sin(_bob * 2.0) * 0.018 + sin(_time * 0.9) * 0.004, 0)
 	return Transform3D(basis, _eye_pos() + bob)
 
 
 func _physics_process(delta: float) -> void:
-	if player == null or title_mode:
+	if player == null or title_mode or diorama:
 		return
 	var input := move_override
 	if input == Vector2.ZERO and walk_enabled and leaning == "" and _lean_dir == 0:
@@ -543,6 +572,8 @@ func set_cursor(_pos: Vector2, _view_size: Vector2) -> void:
 
 func _process(delta: float) -> void:
 	_time += delta
+	if diorama and not title_mode:
+		_orbit_tick(delta)
 	if _guide_t > 0.0:
 		var g := 1.0 - exp(-9.0 * delta)
 		_yaw = lerp_angle(_yaw, _guide_yaw, g)
@@ -658,3 +689,78 @@ func show_prop(id: String, on: bool) -> void:
 	(p["node"] as Node3D).visible = on
 	for c in (p["body"] as Node).get_children():
 		(c as CollisionShape3D).disabled = not on
+
+
+# ------------------------------------------------------------------ the diorama (face-lift F5)
+
+const ORB_CENTER := Vector3(0.0, 0.5, -0.2)
+
+
+func _cut_setup(root: Node) -> void:
+	var normals := {"Wall_Front": Vector2(0, 1), "Wall_Back": Vector2(0, -1), "Wall_Left": Vector2(-1, 0), "Wall_Right": Vector2(1, 0)}
+	for n in root.find_children("*", "", true, false):
+		var nm := str(n.name)
+		if not n is Node3D:
+			continue
+		for w in normals:
+			if nm == w or nm.begins_with(w + "_") or nm.begins_with(w + "."):
+				_cut_walls[n] = normals[w]
+		if nm == "Ceiling" or nm.begins_with("Beam_") or nm.begins_with("Ceiling"):
+			_cut_top.append(n)
+
+
+func _orbit_dir() -> Vector3:
+	return Vector3(sin(orb_yaw) * cos(orb_pitch), sin(orb_pitch), cos(orb_yaw) * cos(orb_pitch))
+
+
+func _orbit_transform() -> Transform3D:
+	var pos := ORB_CENTER + _orbit_dir() * orb_dist
+	return Transform3D(Basis(), pos).looking_at(ORB_CENTER, Vector3.UP)
+
+
+## Q/E: turn the model a quarter-ish step; the wheel: zoom.
+func turn_view(steps: float) -> void:
+	_orb_yaw_to += steps * deg_to_rad(45.0)
+
+
+func zoom_view(f: float) -> void:
+	_orb_dist_to = clampf(_orb_dist_to * f, 6.5, 16.0)
+
+
+func _orbit_tick(delta: float) -> void:
+	var k := 1.0 - exp(-8.0 * delta)
+	if walk_enabled:
+		if Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT):
+			_orb_yaw_to -= delta * 1.6
+		if Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT):
+			_orb_yaw_to += delta * 1.6
+	orb_yaw = lerpf(orb_yaw, _orb_yaw_to, k)
+	orb_dist = lerpf(orb_dist, _orb_dist_to, k)
+	# the walls between you and the room hide; all come back while you're leaned in at a station
+	var inside := leaning != "" and _lean_dir == 0
+	var d := Vector2(_orbit_dir().x, _orbit_dir().z)
+	for w in _cut_walls:
+		if is_instance_valid(w):
+			(w as Node3D).visible = inside or (_cut_walls[w] as Vector2).dot(d) < 0.2
+	for c in _cut_top:
+		if is_instance_valid(c):
+			(c as Node3D).visible = inside
+
+
+## What's under the mouse (a point in the 3D viewport's pixels): a station id, or "". The room's own boxes
+## (walls, floor, clutter) don't count, so a hidden wall never blocks a click.
+func mouse_aim(px: Vector2) -> String:
+	if camera == null:
+		return ""
+	var o := camera.project_ray_origin(px)
+	var q := PhysicsRayQueryParameters3D.create(o, o + camera.project_ray_normal(px) * 60.0, 1)
+	var ex: Array[RID] = []
+	for b in _body_station:
+		if _body_station[b] == "" and is_instance_valid(b):
+			ex.append((b as StaticBody3D).get_rid())
+	q.exclude = ex
+	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	if hit.is_empty():
+		return ""
+	aim_point = hit["position"]
+	return _body_station.get(hit["collider"], "")

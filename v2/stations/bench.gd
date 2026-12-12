@@ -469,7 +469,7 @@ func _draw() -> void:
 	var steps: Array = _recipe["steps"]
 	var s: Dictionary = steps[_step]
 	var bar := Rect2(Vector2(10, 8), Vector2(size.x - 20, 36))
-	draw_rect(bar, Color(0.075, 0.058, 0.045, 0.94))
+	draw_rect(bar, Color(0.0475, 0.0623, 0.0682, 0.94))
 	draw_rect(bar, Pal.BRASS, false, 1.0)
 	var tr := Pal.tag(self, bar.position + Vector2(5, 4), str(def.get("name", "")).to_upper(), 10)
 	Pal.text(self, Vector2(tr.end.x + 10, bar.position.y + 4), str(_recipe.get("name", "")), 9, Pal.TEXT)

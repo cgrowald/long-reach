@@ -914,7 +914,7 @@ func draw(ci: CanvasItem, ov, img: Rect2) -> void:
 				if float(s["pull"]) > 0.0:
 					ci.draw_arc(p, 11.0, -PI * 0.5, -PI * 0.5 + TAU * float(s["pull"]) / float(D.get("pull_t", 5.0)), 20, Color(0.6, 0.8, 1.0), 2.0)
 			"blown":
-				ci.draw_circle(p, 6.0, Color(0.1, 0.08, 0.06))
+				ci.draw_circle(p, 6.0, Color(0.064, 0.084, 0.092))
 		if fuse >= 0.0 and s["state"] == "planted":
 			# the blast ring: sample a circle on the ground
 			var pts := PackedVector2Array()

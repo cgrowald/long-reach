@@ -35,7 +35,7 @@ func _draw() -> void:
 			draw_rect(Rect2(c.x - 22, c.y - 6, 44, r.end.y - c.y + 6), Color(0.15, 0.18, 0.15))
 			draw_circle(c - Vector2(0, 14), 15, Color(0.85, 0.7, 0.55))
 			draw_rect(Rect2(c.x - 15, c.y - 32, 30, 8), Color(0.15, 0.18, 0.15))
-			draw_rect(Rect2(c.x - 8, c.y - 6, 16, 3), Color(0.2, 0.15, 0.1))
+			draw_rect(Rect2(c.x - 8, c.y - 6, 16, 3), Color(0.12, 0.158, 0.172))
 			draw_rect(r, Color(0.8, 0.65, 0.3), false, 2.0)
 		_:
 			draw_rect(r, Color(0.3, 0.3, 0.3))

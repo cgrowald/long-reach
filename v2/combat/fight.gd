@@ -1516,7 +1516,7 @@ func _draw_objection() -> void:
 	var t2 := "[B] their way: %s      [same order again] do it anyway" % o["suggest_label"]
 	var bw := maxf(t1.length(), t2.length()) * 5.0 + 12.0
 	var r := Rect2(Vector2((w - bw) * 0.5, 52), Vector2(bw, 26))
-	hud.draw_rect(r, Color(0.1, 0.05, 0.03, 0.88))
+	hud.draw_rect(r, Color(0.048, 0.063, 0.069, 0.88))
 	hud.draw_rect(r, Color(1, 0.6, 0.2), false, 1.0)
 	Pal.text(hud, r.position + Vector2(6, 3), t1, 8, Color(1, 0.8, 0.5))
 	Pal.text(hud, r.position + Vector2(6, 14), t2, 8, Color(0.9, 0.9, 0.9))

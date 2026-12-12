@@ -597,7 +597,7 @@ func _draw_yard() -> void:
 		var o: Dictionary = list[i]
 		var cr := Rect2(r.position.x + 10 + (i % 3) * (cw + 4), r.position.y + 26 + (i / 3) * (ch + 4), cw, ch)
 		var sold: bool = o["sold"]
-		draw_rect(cr, Color(0.2, 0.15, 0.11) if not sold else Color(0.13, 0.1, 0.08))
+		draw_rect(cr, Color(0.123, 0.161, 0.176) if not sold else Color(0.0827, 0.108, 0.119))
 		draw_rect(cr, Color(Pal.BRASS, 0.35), false, 1.0)
 		var a := 0.4 if sold else 1.0
 		draw_string(Pal.font(), cr.position + Vector2(6, 11), str(o.get("stall", "")), HORIZONTAL_ALIGNMENT_LEFT, cw - 12, 7, Color(Pal.DIM, a))
@@ -616,7 +616,7 @@ func _draw_yard() -> void:
 		_btn(Rect2(cr.end.x - 58, cr.end.y - 20, 52, 16), "SOLD" if sold else "%d cr" % int(o["price"]), "buy:%d" % i, true, not sold and st.money >= int(o["price"]))
 	# your bag + barter
 	var side := Rect2(r.end.x - 196, r.position.y + 26, 186, r.size.y - 36)
-	draw_rect(side, Color(0.13, 0.1, 0.08))
+	draw_rect(side, Color(0.0827, 0.108, 0.119))
 	draw_string(Pal.bold(), side.position + Vector2(6, 12), "YOUR BAG", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Pal.BRASS)
 	var y := side.position.y + 24
 	var carry: Array = Markets.carrying(st)

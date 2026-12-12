@@ -361,7 +361,7 @@ func _draw_objection(ci: CanvasItem) -> void:
 	var t1 := "%s OBJECTS: %s" % [fight._first(by).to_upper(), o["reason"]]
 	var w := maxf(t1.length() * 5.2 + 16.0, 260.0)
 	var r := Rect2(Vector2(img.get_center().x - w * 0.5, img.position.y + 18), Vector2(w, 40))
-	ci.draw_rect(r, Color(0.1, 0.05, 0.03, 0.92))
+	ci.draw_rect(r, Color(0.048, 0.063, 0.069, 0.92))
 	ci.draw_rect(r, Color(0.95, 0.55, 0.3), false, 1.0)
 	Pal.text(ci, r.position + Vector2(6, 3), t1, 8, Color(1.0, 0.7, 0.5))
 	_btn_theirs = Rect2(r.position + Vector2(6, 18), Vector2(w * 0.5 - 9, 17))

@@ -103,7 +103,7 @@ func _draw() -> void:
 	var md := Markets.mdef(market)
 	# header
 	var hr := Rect2(4, 4, size.x - 8, HEAD_H - 8)
-	draw_rect(hr, Color(0.12, 0.09, 0.07) if _dark() else P.PETROL)
+	draw_rect(hr, Color(0.0747, 0.098, 0.107) if _dark() else P.PETROL)
 	draw_string(P.font(), hr.position + Vector2(6, 13), str(md.get("name", market)).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, P.FS + 2, _ink() if _dark() else P.FACE_L)
 	P.text(self, hr.position + Vector2(6, 17), str(md.get("sub", "")), _dim() if _dark() else Color(P.FACE_L, 0.7))
 	draw_string(P.font(), Vector2(hr.end.x - 110, hr.position.y + 13), "%d cr" % state().money, HORIZONTAL_ALIGNMENT_RIGHT, 104, P.FS + 2, _ink() if _dark() else P.FACE_L)
@@ -126,8 +126,8 @@ func _draw() -> void:
 		var o: Dictionary = list[i]
 		var r := _row(i)
 		var sold: bool = o["sold"]
-		draw_rect(r, Color(0.1, 0.08, 0.06) if _dark() else P.WIN)
-		draw_rect(r, Color(0.3, 0.22, 0.12) if _dark() else P.FACE_D, false, 1.0)
+		draw_rect(r, Color(0.064, 0.084, 0.092) if _dark() else P.WIN)
+		draw_rect(r, Color(0.171, 0.224, 0.245) if _dark() else P.FACE_D, false, 1.0)
 		var a := 0.35 if sold else 1.0
 		P.icon(self, _icon(o), r.position + Vector2(4, 5), 14.0)
 		P.text(self, Vector2(cx[0], r.position.y + 3), P.fit(str(o["name"]), cx[1] - cx[0] - 6), Color(_ink(), a))

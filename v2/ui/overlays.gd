@@ -22,7 +22,7 @@ static func _base(parent: Control, alpha := 0.6) -> Control:
 static func _paper(v: VBoxContainer) -> VBoxContainer:
 	var paper := PanelContainer.new()
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.075, 0.058, 0.045, 0.97)
+	sb.bg_color = Color(0.0475, 0.0623, 0.0682, 0.97)
 	sb.border_color = Pal.BRASS
 	sb.set_border_width_all(1)
 	sb.set_content_margin_all(12)
