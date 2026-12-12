@@ -4,7 +4,7 @@ The one place for "what is done, what is next". The design story lives in docs/R
 docs/M4_VARIETY.md; this file is the short working list. Update it at the end of every session.
 
 **Goal now:** THE FACE-LIFT (docs/FACELIFT.md, F1-F9). Chunk 1 done: sharp world, five colours, fights in 4 s beats, full-screen fight view with cards + GO, enemy intent lines, hit feedback, paper report. Next: F5 garage, F6 town map, F7 PC, F8 paper cards everywhere, F9 sound/light.
-**Last verify:** 2026-12-12 after face-lift review fixes: smoke 0 errors, scripts 146/146, bots 13/13.
+**Last verify:** 2026-12-12 after paper messages: smoke 0 errors, scripts 145/145, bots 13/13.
 
 ## Tasks
 | Task | Status | Check |

@@ -1306,6 +1306,9 @@ func _draw_go(mp: Vector2) -> void:
 	if beats and paused:
 		var press := clampf(1.0 - (t_real - go_pressed) / 0.15, 0.0, 1.0)
 		var rr := r.grow(-press * 2.0)
+		var glow := 0.5 + 0.5 * sin(t_real * 3.0)                # it breathes while it waits for you
+		for g in 3:
+			hud.draw_rect(rr.grow(2.0 + g * 2.0), Color(UI_AMBER, (0.12 - g * 0.035) * glow), false, 2.0)
 		hud.draw_rect(rr, UI_AMBER.lightened(0.15 if hover else 0.0))
 		hud.draw_rect(rr, UI_AMBER.lightened(0.4), false, 1.0)
 		Pal.text(hud, rr.position + Vector2(0, 7), "GO", 16, UI_BG, HORIZONTAL_ALIGNMENT_CENTER, rr.size.x)
