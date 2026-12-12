@@ -39,7 +39,7 @@ func _build() -> void:
 	_menu.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ui.add_child(_menu)
 	var shade := ColorRect.new()
-	shade.color = Color(0.03, 0.01, 0.03, 0.72)
+	shade.color = Color(0.05, 0.065, 0.072, 0.82)
 	shade.position = Vector2(0, 0)
 	shade.size = Vector2(190, 2000)
 	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -48,8 +48,8 @@ func _build() -> void:
 	v.position = Vector2(22, 40)
 	v.custom_minimum_size = Vector2(150, 0)
 	_menu.add_child(v)
-	var title := Kit.label("UPRISING", Pal.PHOS, 30)
-	title.add_theme_color_override("font_outline_color", Color(0.25, 0.02, 0.02))
+	var title := Kit.label("UPRISING", Pal.IVORY, 30)
+	title.add_theme_color_override("font_outline_color", Color(Pal.COPPER, 0.7))
 	title.add_theme_constant_override("outline_size", 2)
 	v.add_child(title)
 	v.add_child(Kit.label("a garage. a laptop.\na country to take back.", Pal.DIM, 9))
@@ -65,6 +65,16 @@ func _build() -> void:
 	load_b.disabled = not has_save
 	v.add_child(load_b)
 	v.add_child(Kit.button("Settings", func() -> void: Menus.settings(ui, game), game))
+	# face-lift: the test fights and toys live in their own list beside the menu, shut until you ask
+	var tv := VBoxContainer.new()
+	tv.position = Vector2(200, 120)
+	tv.custom_minimum_size = Vector2(170, 0)
+	tv.visible = false
+	tv.add_theme_constant_override("separation", 1)
+	_menu.add_child(tv)
+	v.add_child(Kit.button("Test fights and toys  >", func() -> void: tv.visible = not tv.visible, game))
+	var main_v := v
+	v = tv
 	v.add_child(Kit.button("Combat: depot raid", func() -> void:
 		game.set_meta("fight_level", "combat/depot")
 		game.goto("res://v2/combat/fight.tscn"), game))
@@ -96,11 +106,15 @@ func _build() -> void:
 		game.goto("res://v2/combat/fight.tscn"), game))
 	v.add_child(Kit.button("Combat look test", func() -> void: game.goto("res://v2/combat/look_test.tscn"), game))
 	v.add_child(Kit.button("Lockpick toy", func() -> void: _lock_toy(0), game))
+	for b in tv.get_children():
+		if b is Button:
+			b.add_theme_font_size_override("font_size", 8)
+	v = main_v
 	v.add_child(Kit.button("Quit", func() -> void: game.quit_game(), game))
-	for b in v.get_children():
+	for b in v.get_children() + tv.get_children():
 		if b is Button:
 			b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	_foot = Kit.label("debug shell, build 1. placeholder everything.\nF1 in game opens the debug panel.", Pal.DIM.darkened(0.2), 8)
+	_foot = Kit.label("F1 in game opens the debug panel.", Pal.DIM.darkened(0.2), 7)
 	_menu.add_child(_foot)
 	game.ambience.volume_db = -18.0
 

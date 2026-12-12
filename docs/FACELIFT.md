@@ -117,3 +117,6 @@ articles (shake, flashes, floating text). The rules we use:
   fills across v2/ui, stations, map, PC apps and combat were cooled to the night colour (cork stays cork).
 - **F6 town (first pass):** the town map uses the same perspective angled camera (no more flat ortho), a
   lighter night, message boxes as small ivory slips at the top. Walking (the curfew sneak) stays for now.
+- **Title + plan sheet:** the title is ivory on night with five main buttons; the test fights and toys sit in
+  their own list behind "Test fights and toys >". On the plan sheet your picks and GO are copper (red is
+  only for them and danger). The PC (HEARTH) already had petrol/ivory/copper and stays as it is.

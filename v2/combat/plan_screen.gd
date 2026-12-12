@@ -12,6 +12,7 @@ const Content := preload("res://v2/sim/content.gd")
 const BuildingGen := preload("res://v2/sim/building_gen.gd")
 const Targets := preload("res://v2/sim/targets.gd")
 const RED := Color(0.72, 0.12, 0.08)
+const PICK := Color(0.78, 0.45, 0.18)      # face-lift: what you chose is copper (red means them / danger)
 const PENCIL := Color(0.32, 0.3, 0.28)
 
 var game: Node
@@ -171,7 +172,7 @@ func _draw_sheet() -> void:
 			var br := Rect2(Vector2(x + 80, r.end.y - 28), Vector2(180, 20))
 			var on: bool = pick.get("burn", false)
 			sheet.draw_rect(br, Pal.PAPER.darkened(0.12 if br.has_point(sheet.get_local_mouse_position()) else 0.05))
-			sheet.draw_rect(br, RED if on else Pal.INK.lightened(0.45), false, 2.0 if on else 1.0)
+			sheet.draw_rect(br, PICK if on else Pal.INK.lightened(0.45), false, 2.0 if on else 1.0)
 			Pal.text(sheet, br.position + Vector2(6, 5), ("[X] " if on else "[  ] ") + "BURN IT AFTER" + ("  (%d charge%s)" % [charges, "" if charges == 1 else "s"]), 8,
 				Pal.INK if charges > 0 else Pal.INK.lightened(0.5))
 			if charges > 0:
@@ -183,7 +184,7 @@ func _draw_sheet() -> void:
 	var mp: Vector2 = sheet.get_local_mouse_position()
 	var go_r := Rect2(Vector2(r.end.x - 112, r.end.y - 28), Vector2(100, 20))
 	var back_r := Rect2(Vector2(x, r.end.y - 28), Vector2(70, 20))
-	for b in [[go_r, "GO  (Enter)", "go", Color(0.62, 0.22, 0.12)], [back_r, "Not today", "back", Pal.INK.lightened(0.4)]]:
+	for b in [[go_r, "GO  (Enter)", "go", PICK], [back_r, "Not today", "back", Pal.INK.lightened(0.4)]]:
 		var br: Rect2 = b[0]
 		var on: bool = br.has_point(mp)
 		sheet.draw_rect(br, (b[3] as Color).lightened(0.15 if on else 0.0))
@@ -227,7 +228,7 @@ func _choices(head: String, kind: String, items: Array, x: float, y: float, w: f
 		sheet.draw_rect(cr, Pal.PAPER.darkened(0.08 if cr.has_point(mp) else 0.03))
 		sheet.draw_rect(cr, Pal.INK.lightened(0.45), false, 1.0)
 		if picked:
-			sheet.draw_rect(cr.grow(2), RED, false, 2.0)
+			sheet.draw_rect(cr.grow(2), PICK, false, 2.0)
 		var title := str(it["title"])
 		if kind == "entry":
 			title = "%d  %s" % [i + 1, title]
@@ -363,6 +364,6 @@ func _sketch(box: Rect2) -> void:
 		var e: Dictionary = entries[i]
 		var ep: Vector2 = to.call(float(e["pos"][0]), float(e["pos"][1]))
 		var on: bool = pick["entry"] == str(e["id"])
-		sheet.draw_circle(ep, 6.0, RED if on else Pal.INK.lightened(0.2))
+		sheet.draw_circle(ep, 6.0, PICK if on else Pal.INK.lightened(0.2))
 		Pal.text(sheet, ep - Vector2(6, 5), str(i + 1), 7, Pal.PAPER, HORIZONTAL_ALIGNMENT_CENTER, 12)
 	Pal.text(sheet, box.position + Vector2(3, box.size.y - 9), "STREET SIDE DOWN.  X = WHAT WE CAME FOR" + ("   = = A WINDOW" if not (lv.get("windows", []) as Array).is_empty() else "") + ("   o = A GUARD WE SAW" if not target.is_empty() and int(target["know"]) >= 2 else ""), 5, Color(PENCIL, 0.8))
