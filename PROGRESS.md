@@ -4,7 +4,7 @@ The one place for "what is done, what is next". The design story lives in docs/R
 docs/M4_VARIETY.md; this file is the short working list. Update it at the end of every session.
 
 **Goal now:** work docs/DEPTH_PLAN.md node by node (the depth loop, user 2026-12-07: go wild). A1-A4 done; next A5 rescue (see DEPTH_PLAN).
-**Last verify:** 2026-12-12 after A4: smoke 0 errors, scripts 141/141, bots 11/11.
+**Last verify:** 2026-12-12 after A4 review fixes: smoke 0 errors, scripts 140/140, bots 11/11.
 
 ## Tasks
 | Task | Status | Check |

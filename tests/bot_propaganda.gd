@@ -97,6 +97,8 @@ func _physics_process(delta: float) -> bool:
 				_check(S.score > 0, "the reel scored %d" % S.score)
 				_check(fight.phase == "report", "the team never got out (t %.0f)" % t)
 				_check(S.headline() == "THE WALL SPEAKS", "headline %s" % S.headline())
+				_check(fight.outcome == "success", "a finished wall came home as %s" % fight.outcome)
+				_check(fight.squad.any(func(a) -> bool: return int(a.st["paints"]) - a.paints == 1), "the paint was never used up")
 				print("   reel %d: %s" % [S.score, str(S.reel.map(func(r: Dictionary) -> String: return "%s %+d %s" % [r["what"], r["points"], r["how"]]))])
 				return _done()
 	return false

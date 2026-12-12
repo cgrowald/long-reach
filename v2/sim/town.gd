@@ -316,7 +316,7 @@ static func place_target(state: RefCounted, t: Dictionary) -> void:
 		if district(L, b["district"]).get("role", "") == "citadel":
 			continue
 		var p := str(b["place"])
-		if load("res://v2/sim/sabotage.gd").is_site_type(want):
+		if load("res://v2/sim/sabotage.gd").is_site_type(want) or want == "square":
 			continue                     # A1: a mast or a substation stands on open ground (a plot, below)
 		if t.has("key") or str(t["id"]).begins_with("fix_"):
 			if p.begins_with("key:"):

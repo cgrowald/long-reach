@@ -58,6 +58,7 @@ func setup(p_fight: Node) -> void:
 			var b = _best_tech(fight.squad.filter(func(f) -> bool: return f.cameras == 0))
 			if b:
 				b.paints = 1
+				b.st["paints"] = 1          # as if packed: the report's paint use adds up
 	for f in fight.squad:
 		if f.cameras > 0 and camera == null:
 			camera = f
@@ -282,6 +283,10 @@ func _finish(j: Dictionary, w) -> void:
 			_shot("Their flag comes down, ours goes up", int(P.get("jobs", {}).get("flag", {}).get("points", 30)), (j["at"] as Vector3) + Vector3(0, 5.0, 0))
 		"mural":
 			mural_done = true
+			w.paints = maxi(0, w.paints - 1)          # one box paints one wall (spent from the rig after the op)
+			sq.have_objective = true                   # the job's done: it comes home as a success
+			sq.log_line.emit(str(obj.get("done_line", "THE WALL SPEAKS")))
+			sq.objective_done.emit()
 			_bark("mural_done", {}, w)
 			_shot("The wall speaks: \"%s\"" % str(fight.data.get("site", {}).get("words", "")).trim_prefix("PLACEHOLDER: "), int(P.get("jobs", {}).get("mural", {}).get("done_points", 25)), (j["pos"] as Vector3) + Vector3(0, 2.0, 0))
 			# the people who stayed to watch
@@ -315,7 +320,10 @@ func _film(delta: float) -> void:
 	if _film_cd > 0.0 or camera == null or not is_instance_valid(camera) or camera.state != "ok":
 		return
 	_film_cd = 2.0
-	if sq.in_contact or camera.moving():
+	if sq.in_contact:
+		_free(camera)              # under fire the camera carrier is a fighter again: down, into cover
+		return
+	if camera.moving():
 		return
 	var focus = null
 	for j in jobs:
@@ -328,6 +336,7 @@ func _film(delta: float) -> void:
 	var at: Vector3 = (focus["pos"] as Vector3) + Vector3(0, 1.6, 0)          # the work in front of the thing (a wall stops a line to its own face)
 	if camera.global_position.distance_to(at) < 16.0 and level.clear_line(camera.eye(), at):
 		camera.look_at_point = at
+		_free(camera)              # there: back under the squad's care (cover, ducking) while filming
 		return
 	var away: Vector3 = camera.global_position - (focus["at"] as Vector3)
 	away.y = 0.0
@@ -425,6 +434,7 @@ func abort() -> void:
 		j["worker"] = null
 	_free(painter)
 	_free(runner)
+	_free(camera)
 	painter = null
 	runner = null
 
