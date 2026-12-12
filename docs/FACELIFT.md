@@ -138,3 +138,6 @@ articles (shake, flashes, floating text). The rules we use:
   face instead of overflowing; in the garage E only turns (click uses); the outline pass has its own render
   layer so helmet cams and CCTV don't run it; the title keeps its warm fogged look (title_mode set before
   setup). Still open: beats are on for any non-headless run, so windowed scripts must press GO themselves.
+- **Paper messages (F8):** Kit.paper() + Kit.paper_button(): an ivory sheet with a copper rule, ink text, a
+  copper main button; it settles in with a small fade and scale. Menus.message (after the op, news, notes)
+  uses it, so every "here's what happened" pop-up is paper; menus and stations stay night panels.

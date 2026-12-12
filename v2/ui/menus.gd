@@ -151,11 +151,11 @@ static func confirm(parent: Control, game: Node, question: String, on_yes: Calla
 
 static func message(parent: Control, game: Node, text: String, on_close := Callable(), title := "") -> Control:
 	var o := _overlay(parent)
-	var v := Kit.panel(o, title, Vector2(200, 0))
-	v.add_child(Kit.label(text, Pal.TEXT, 10, 220))
+	var v := Kit.paper(o, title, Vector2(220, 0))      # face-lift F8: news and results come on paper
+	v.add_child(Kit.label(text, Pal.INK, 10, 240))
 	var r := Kit.row(v)
 	r.alignment = BoxContainer.ALIGNMENT_END
-	r.add_child(Kit.button("OK", func() -> void: _close(o, on_close), game))
+	r.add_child(Kit.paper_button("OK", func() -> void: _close(o, on_close), game))
 	o.set_meta("back", func() -> void: _close(o, on_close))
 	return o
 

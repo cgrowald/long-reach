@@ -128,6 +128,63 @@ static func panel(parent: Control, title: String, min_size := Vector2(180, 0)) -
 	return v
 
 
+## Face-lift F8: a sheet of ivory paper for news, results and reports (ink text, a copper rule on top).
+## It settles in with a small drop and fade.
+static func paper(parent: Control, title: String, min_size := Vector2(200, 0)) -> VBoxContainer:
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	parent.add_child(center)
+	var pc := PanelContainer.new()
+	pc.custom_minimum_size = min_size
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Pal.IVORY
+	sb.border_color = Pal.COPPER
+	sb.border_width_top = 3
+	sb.set_content_margin_all(10)
+	sb.content_margin_top = 8
+	sb.shadow_color = Color(0, 0, 0, 0.55)
+	sb.shadow_size = 6
+	sb.shadow_offset = Vector2(2, 3)
+	pc.add_theme_stylebox_override("panel", sb)
+	center.add_child(pc)
+	var v := VBoxContainer.new()
+	pc.add_child(v)
+	if title != "":
+		v.add_child(label(title.to_upper(), Pal.INK, 12))
+		var rule := ColorRect.new()
+		rule.color = Color(Pal.INK, 0.35)
+		rule.custom_minimum_size = Vector2(0, 1)
+		v.add_child(rule)
+	pc.modulate = Color(1, 1, 1, 0)
+	pc.resized.connect(func() -> void: pc.pivot_offset = pc.size * 0.5, CONNECT_ONE_SHOT)
+	pc.scale = Vector2(0.97, 0.97)
+	var tw := pc.create_tween().set_parallel(true).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tw.tween_property(pc, "modulate", Color.WHITE, 0.16)
+	tw.tween_property(pc, "scale", Vector2.ONE, 0.2)
+	return v
+
+
+## A button that reads on paper: ink outline, copper fill when it's the main one.
+static func paper_button(text: String, cb: Callable, game: Node = null, main := true) -> Button:
+	var b := button(text, cb, game)
+	var n := StyleBoxFlat.new()
+	n.bg_color = Pal.COPPER if main else Color(Pal.INK, 0.06)
+	n.border_color = Color(Pal.INK, 0.6)
+	n.set_border_width_all(1)
+	n.set_content_margin_all(3)
+	n.content_margin_left = 10
+	n.content_margin_right = 10
+	var h := n.duplicate() as StyleBoxFlat
+	h.bg_color = Pal.COPPER.lightened(0.12) if main else Color(Pal.INK, 0.14)
+	b.add_theme_stylebox_override("normal", n)
+	b.add_theme_stylebox_override("hover", h)
+	b.add_theme_stylebox_override("pressed", h)
+	b.add_theme_color_override("font_color", Pal.NIGHT if main else Pal.INK)
+	b.add_theme_color_override("font_hover_color", Pal.NIGHT if main else Pal.INK)
+	b.add_theme_color_override("font_pressed_color", Pal.NIGHT if main else Pal.INK)
+	return b
+
+
 ## A boxed caps title (the sheets' "DESK" / "GEAR BENCH" tags).
 static func title_tag(text: String, size := 11) -> Control:
 	var pc := PanelContainer.new()
