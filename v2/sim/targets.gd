@@ -27,6 +27,7 @@ const Sabotage := preload("res://v2/sim/sabotage.gd")
 const SiteGen := preload("res://v2/sim/site_gen.gd")
 const Propaganda := preload("res://v2/sim/propaganda.gd")
 const Army := preload("res://v2/sim/army.gd")
+const Rescue := preload("res://v2/sim/rescue.gd")
 
 const WEAPON_SCORE := {"": 0.4, "pipe": 0.4, "pistol": 1.0, "pump_shotgun": 1.4, "bolt_rifle": 1.2, "smg": 1.8, "carbine": 2.2, "bench_rifle": 2.2, "lmg": 3.0, "marksman": 1.8}
 const ROSTER_TYPE := {"office": "office", "shop": "gun_shop", "clinic": "clinic", "police": "police"}
@@ -206,6 +207,7 @@ static func level_for(state: RefCounted, t: Dictionary) -> Dictionary:
 	if Sabotage.dark(state, str(t.get("district", ""))):
 		Sabotage.darken(lv)              # A1: the substation's down: no cameras, no lamps, one man fewer
 	lv["wave_mod"] = Sabotage.wave_mod(state)          # A1: the mast's down: their reaction is slow and thin
+	Rescue.into_level(state, str(t["id"]), lv)          # A5: the people they took, in the holding cells
 	return lv
 
 
@@ -464,7 +466,7 @@ static func ready_read(state: RefCounted, t: Dictionary, lv: Dictionary, hour: S
 	var sab_lines := _sab_lines(state, ids, lv)
 	if int(t["know"]) < 2:
 		var short := not sab_lines.is_empty() and str(sab_lines[0]).ends_with("cage.")
-		return {"word": "NOT READY" if short else "UNKNOWN", "lines": [us, "Them: you don't know. Watch the place or hack it first."] + sab_lines}
+		return {"word": "NOT READY" if short else "UNKNOWN", "lines": [us, "Them: you don't know. Watch the place or hack it first."] + sab_lines + Rescue.ready_lines(state, t)}
 	var seen := known_guards(t, lv, hour)
 	var theirs := 0.0
 	var tk := {}
@@ -498,6 +500,7 @@ static func ready_read(state: RefCounted, t: Dictionary, lv: Dictionary, hour: S
 	lines.append_array(sab_lines)
 	if not sab_lines.is_empty() and str(sab_lines[0]).ends_with("cage."):
 		word = "NOT READY"
+	lines.append_array(Rescue.ready_lines(state, t))          # A5
 	return {"word": word, "lines": lines}
 
 
@@ -554,6 +557,7 @@ static func after_hit(state: RefCounted, t: Dictionary, res: Dictionary) -> Arra
 	t["hits"] = int(t.get("hits", 0)) + 1
 	var heat := float(K.get("heat", 1.0)) * Sabotage.heat_mult(state)         # A1: with the mast down, word travels slowly
 	lines.append_array(Army.after_op(state, t, res.get("officers", [])))      # A2: the men who led them
+	lines.append_array(Rescue.after_hit(state, t, res.get("freed", []), outcome, res.get("held_hit", [])))          # A5: who got out of the cells
 	if str(t["type"]) == "square":
 		# A4 propaganda: the reel decides what the town gets (v2/sim/propaganda.gd)
 		if outcome == "success" or res.get("mural", false):
@@ -639,7 +643,7 @@ static func night(state: RefCounted) -> Array:
 		if st == "shut" and int(t.get("shut_until", 0)) <= tomorrow:
 			t["status"] = "open"
 			lines.append("%s is open again. More of them on the door now." % t["name"])
-		elif st == "open" and t.has("fade") and int(t["fade"]) <= tomorrow:
+		elif st == "open" and t.has("fade") and int(t["fade"]) <= tomorrow and Rescue.at(state, str(t["id"])).is_empty():
 			t["status"] = "gone"
 		if t.has("nod_hit") and int(t["nod_hit"]) <= tomorrow and str(t.get("status", "")) != "gone":
 			t.erase("nod_hit")
@@ -672,6 +676,7 @@ static func night(state: RefCounted) -> Array:
 	lines.append_array(Town.night(state))          # M4 V5: walk-ins, reprisals, counterattacks on what you hold
 	lines.append_array(Sabotage.night(state))      # A1: the silence and the dark
 	lines.append_array(Propaganda.night(state))    # A4: the murals that still stand
+	lines.append_array(Rescue.night(state))        # A5: the cells: talk, the citadel
 	return lines
 
 

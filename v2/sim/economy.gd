@@ -120,7 +120,7 @@ static func end_of_day(state: RefCounted) -> Array:
 		state.money += int(job.get("wage", 0))
 		lines.append("Pay from %s: +%d cr." % [job.get("place", "work"), int(job.get("wage", 0))])
 	var per := int(data().get("upkeep_per_person", 8))
-	var people: Array = state.people.filter(func(p) -> bool: return p.get("alive", true) and not p.get("left", false))
+	var people: Array = state.people.filter(func(p) -> bool: return p.get("alive", true) and not p.get("left", false) and not p.get("captured", false))
 	var owed := per * people.size()
 	if owed > 0:
 		if state.money >= owed:

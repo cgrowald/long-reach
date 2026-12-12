@@ -138,6 +138,9 @@ func _draw() -> void:
 	var murals := Targets.Propaganda.status_line(state())       # A4: murals still standing
 	if murals != "":
 		sab = (sab + "  " + murals).strip_edges()
+	var cells := Targets.Rescue.status_line(state())             # A5: people in their cells, and how long
+	if cells != "":
+		sab = (sab + "  " + cells).strip_edges()
 	if sab != "":
 		P.text(self, Vector2(LIST_W + 6, 3), P.fit(sab, size.x - LIST_W - 126), P.BAD)
 	P.text(self, Vector2(LIST_W - 120, 3), "%d action%s left tonight" % [int(state().actions), "" if int(state().actions) == 1 else "s"], P.INK_DIM, HORIZONTAL_ALIGNMENT_RIGHT, 116)
@@ -186,6 +189,8 @@ func _detail(t: Dictionary, r: Rect2) -> void:
 		y = _wrap(Targets.Sabotage.promise(t), x, y, w, P.COPPER, 3)          # A1: what dropping it does
 	elif str(t["type"]) == "square":
 		y = _wrap(Targets.Propaganda.promise(t), x, y, w, P.COPPER, 3)        # A4: what the footage does
+	for hl in Targets.Rescue.here_lines(state(), t):
+		y = _wrap(str(hl), x, y, w, P.BAD, 2)          # A5: who they hold here
 	if str(t.get("district", "")) != "":
 		var L := Targets.Town.layout(state())
 		var dn := str(Targets.Town.district(L, str(t["district"])).get("name", t["district"]))

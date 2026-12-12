@@ -486,8 +486,11 @@ static func night(state: RefCounted) -> Array:
 				dstate(state, did)["garrison"] = garrison(state, did) - took
 				dstate(state, did)["bar"] = maxi(0, int(dstate(state, did)["bar"]) - 6)
 				lines.append("Reprisals in %s: doors kicked in, %d of ours taken." % [nm, took])
+				lines.append_array(load("res://v2/sim/rescue.gd").take(state, did, took, "reprisal"))          # A5: named, held, rescuable
 			else:
 				lines.append("Reprisals in %s after the hit. People are angry; at whom depends on you." % nm)
+				if rng.randf() < 0.5:
+					lines.append_array(load("res://v2/sim/rescue.gd").take(state, did, 1, "street"))          # A5: someone off the street
 		if not held(state, did):
 			continue
 		var ds := dstate(state, did)

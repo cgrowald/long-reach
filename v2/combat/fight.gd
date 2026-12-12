@@ -30,6 +30,7 @@ const Kit := preload("res://v2/combat/kit.gd")
 const Army := preload("res://v2/sim/army.gd")
 const Sabotage := preload("res://v2/combat/sabotage.gd")
 const Propaganda := preload("res://v2/combat/propaganda.gd")
+const RescueOp := preload("res://v2/combat/rescue_op.gd")
 const DEPLOY_R := 7.0
 
 const SHOUTS := [
@@ -105,6 +106,8 @@ var line                          # the line (v2/combat/line.gd): sectors, pairs
 var squads = null                 # A2: their squads (v2/combat/enemy_squads.gd): the NCO's orders
 var nades = null                  # A2: grenades in the air and on the ground (v2/combat/grenades.gd)
 var kit = null                    # A3: our frags, smoke, SUPPRESS (v2/combat/kit.gd)
+var _exfil_wait := 0.0
+var rescue = null                 # A5: people of ours in their cells (v2/combat/rescue_op.gd)
 var sab = null                    # A1: a sabotage op (v2/combat/sabotage.gd): charges, the fuse, their waves
 var mark_mode := false            # the next click on the overview puts the mark down
 var _deploy_btns: Array = []      # [Rect2, id]
@@ -179,6 +182,10 @@ func _ready() -> void:
 		sab = Sabotage.new() if okind == "sabotage" else Propaganda.new()          # A4: the square op extends A1's
 		sab.setup(self)
 		sab.said.connect(_event)
+	if civilians.any(func(c) -> bool: return c.has_meta("prisoner")):
+		rescue = RescueOp.new()
+		rescue.setup(self)
+		rescue.said.connect(_event)
 	if set_up:
 		phase = "deploy"              # an open place: set your people up first (V6-2)
 		paused = true
@@ -187,7 +194,12 @@ func _ready() -> void:
 		if t.begins_with("YOU overruled"):
 			shout_log.append({"t": t_op, "text": t}))
 	sq.objective_done.connect(func() -> void: _event("OBJECTIVE COMPLETE: get out"))
-	sq.exfil_done.connect(func() -> void: _end("withdrew" if not sq.have_objective else "success"))
+	sq.exfil_done.connect(func() -> void:
+		if rescue and rescue.coming():
+			_exfil_wait = 30.0          # A5: the people we let out are still on their way to us: wait for them
+			_event("Waiting for the ones we let out")
+		else:
+			_end("withdrew" if not sq.have_objective else "success"))
 	_cameras()
 	hud = Control.new()
 	hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -299,6 +311,10 @@ func _spawn() -> void:
 		c.face_yaw = float(d.get("yaw", 0.0))
 		c.rotation.y = c.face_yaw
 		c.said.connect(_on_said)
+		if d.has("prisoner"):
+			c.set_meta("prisoner", int(d["prisoner"]))
+			if d.get("hurt", false):
+				c.set_meta("hurt", true)          # one of ours, beaten: they can't run
 		civilians.append(c)
 
 
@@ -475,6 +491,13 @@ func _process(delta: float) -> void:
 		sq.tick(delta)
 		if sab:
 			sab.tick(delta)
+		if rescue:
+			rescue.tick(delta)
+			if _exfil_wait > 0.0:
+				_exfil_wait -= delta
+				if _exfil_wait <= 0.0 or not rescue.coming():
+					_exfil_wait = 0.0
+					_end("withdrew" if not sq.have_objective else "success")
 		if op:
 			op.tick(delta)
 		_separate()
@@ -555,6 +578,9 @@ func _on_said(who, text: String) -> void:
 		var i: int = squad.find(who)
 		col = NAME_COL[i % NAME_COL.size()]
 		nm = _first(who).to_upper()
+	elif who.team == "civ":
+		nm = _first(who).to_upper() if who.has_meta("prisoner") else "CIVILIAN"          # A5: the people we came for have names
+		col = Color(0.95, 0.72, 0.3) if who.has_meta("prisoner") else Color(0.7, 0.7, 0.62)
 	else:
 		nm = "BUREAU" if who.kind == "bureau" else str({"police": "POLICE", "army": "SOLDIER", "conscript": "CONSCRIPT"}.get(str(who.get_meta("def", {}).get("force", "")), "GUARD"))
 		if who.has_meta("nco"):
@@ -1308,6 +1334,12 @@ func _draw_report() -> void:
 		for l in squads.summary().slice(0, 4):          # A2: who they were and who led them
 			Pal.text(hud, Vector2(r.position.x + 18, y), str(l), 8, UI_DIM, HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 30)
 			y += 10
+	if rescue:
+		Pal.text(hud, Vector2(r.position.x + 10, y), "OUT OF THE CELLS: %d of %d" % [rescue.out_ids(outcome).size(), rescue.prisoners.size()], 8, UI_AMBER)
+		y += 10
+		for l in rescue.report_lines(outcome).slice(0, 5):          # A5: each of them by name
+			Pal.text(hud, Vector2(r.position.x + 18, y), str(l), 8, UI_DIM, HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 30)
+			y += 10
 	if sab and sab.get("reel") != null:
 		Pal.text(hud, Vector2(r.position.x + 10, y), "THE REEL: %d points" % int(sab.score), 8, UI_AMBER)
 		y += 10
@@ -1322,9 +1354,10 @@ func _draw_report() -> void:
 			y += 10
 	y += 4
 	if not civilians.is_empty():
-		var hurt: int = civ.hurt.size()
+		var hurt: int = civ.hurt.filter(func(c) -> bool: return not c.has_meta("prisoner")).size()
 		var fled: int = civilians.filter(func(c) -> bool: return c.state == "fled").size()
-		Pal.text(hud, Vector2(r.position.x + 10, y), "THE PEOPLE THERE: %d hurt by stray rounds, %d ran, %d hid it out%s" % [hurt, fled, civilians.size() - fled - hurt, "  (the district will remember)" if hurt > 0 else ""], 8, UI_RED if hurt > 0 else UI_TEXT)
+		var held_n: int = civilians.filter(func(c) -> bool: return c.has_meta("prisoner")).size()
+		Pal.text(hud, Vector2(r.position.x + 10, y), "THE PEOPLE THERE: %d hurt by stray rounds, %d ran, %d hid it out%s" % [hurt, fled, maxi(0, civilians.size() - fled - hurt - held_n), "  (the district will remember)" if hurt > 0 else ""], 8, UI_RED if hurt > 0 else UI_TEXT)
 		y += 16
 	Pal.text(hud, Vector2(r.position.x + 10, y), "YOUR SHOUTS", 8, UI_AMBER)
 	y += 11
@@ -1448,10 +1481,13 @@ func _target_results() -> Array:
 	if burn and outcome == "success" and int(st.supplies.get("charge", 0)) > 0:
 		st.supplies["charge"] = int(st.supplies["charge"]) - 1
 		burned = true
-	var hurt := civilians.filter(func(c) -> bool: return c.state in ["dead", "down"]).size()
+	var hurt := civilians.filter(func(c) -> bool: return c.state in ["dead", "down"] and not c.has_meta("prisoner")).size()
 	var res := {"outcome": outcome, "burned": burned, "civ_hurt": hurt}
 	if sab:
 		res.merge(sab.result())          # A1: what went off decides what the town gets
+	if rescue:
+		res["freed"] = rescue.out_ids(outcome)          # A5: who got out of the cells
+		res["held_hit"] = rescue.prisoners.filter(func(c) -> bool: return c.state in ["dead", "down"]).map(func(c) -> int: return int(c.get_meta("prisoner")))
 	res["officers"] = squads.results()    # A2: the men who led them: written down if they lived
 	notes.append_array(Targets.after_hit(st, target, res))
 	return notes
@@ -1471,6 +1507,8 @@ func _return_home() -> void:
 				"paints": maxi(0, int(a.st["paints"]) - a.paints)}})
 		if op:
 			results[-1].merge(op.fighter_result(a))
+		if a.state == "down" and outcome != "success" and a.global_position.distance_to(_start_pos()) > float(Content.get_file("rescue").get("left_dist", 8.0)):
+			results[-1].merge({"left_behind": true, "did": str(target.get("district", "")), "op": str(target.get("name", data.get("name", "the op"))).capitalize()})
 	var loot: Array = []
 	var extra_loot: Array = []
 	var loot_map := {"smg": "guard_smg", "carbine": "bureau_carbine", "pistol": "service_pistol", "lmg": "section_mg"}
@@ -1563,6 +1601,8 @@ func _draw_overview() -> void:
 			_draw_line_extras(oi)
 		if sab:
 			sab.draw(hud, overview, oi)
+		if rescue:
+			rescue.draw(hud, overview, oi)
 		if squads:
 			squads.draw(hud, overview, oi)
 		overview.draw_squad(hud, oi, NAME_COL, _main_actor())
@@ -1601,6 +1641,8 @@ func _on_leave_chosen(id: String) -> void:
 			if op:
 				op.choose("everyone")
 			kit.smoke_cover()                # under fire: smoke between us and them first (A3)
+			if rescue:
+				rescue.abort()
 			if sab:
 				sab.abort()
 				sq.bound_out(true)           # open ground: straight back to where we came in

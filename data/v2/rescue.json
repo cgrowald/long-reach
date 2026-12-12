@@ -1,0 +1,29 @@
+{
+	"_note": "A5 rescue (docs/depth/A5.md): who gets taken, how long they're held, what freeing or losing them does. Claude's numbers, for the user to tweak. Lines are PLACEHOLDER.",
+	"held_nights": 4,
+	"held_nights_ours": 3,
+	"raid_moves_them": 1,
+	"ours_talk_heat": 3.0,
+	"left_dist": 8.0,
+	"free_r": 2.0,
+	"follow_gap": 1.5,
+	"out_r": 12.0,
+	"injury_days": 3,
+	"freed_mood": 2,
+	"freed_followers": 3,
+	"lost_mood": -3,
+	"jail_heat": 1.0,
+	"lines": {
+		"free": ["You're out. Stay behind me.", "Up. Follow me, don't stop.", "We're here for you. Move."],
+		"thanks": ["I knew you'd come.", "God... thank you.", "Get me out of here."],
+		"taken_reprisal": "PLACEHOLDER: {name} was dragged out of a house in {d} in the reprisals. Held at {where}.",
+		"taken_ours": "PLACEHOLDER: We left {name} behind at {op}. They woke up in a cell at {where}.",
+		"talking": "PLACEHOLDER: {name} is still in the cells at {where}. Every night there, they might talk. ({n} nights before the citadel.)",
+		"moved": "PLACEHOLDER: They moved {name} to the citadel last night. Nobody comes back from there.",
+		"moved_ours": "PLACEHOLDER: They moved {name} to the citadel last night. We'll put their face on the wall.",
+		"rescued": "PLACEHOLDER: {name} is out of the cells and back with us.",
+		"rescued_ours": "PLACEHOLDER: {name} is home. Hurt, no kit, alive.",
+		"died_in_raid": "PLACEHOLDER: {name} died in the cells while we were in there. We came for them and they're gone.",
+		"moved_after_raid": "PLACEHOLDER: After the raid they're moving the rest of the prisoners sooner."
+	}
+}

@@ -319,6 +319,13 @@ static func apply_op(state: RefCounted, results: Array, loot: Array) -> Array:
 			notes.append("%s didn't come home. Their kit is gone." % p["name"])
 			continue
 		p["ops"] = int(p.get("ops", 0)) + 1
+		if r.get("left_behind", false):          # A5: down too far from the way out when we pulled back: taken
+			for slot in p["kit"].keys():
+				state.items.erase(item_by_id(state, int(p["kit"][slot])))
+			p["kit"] = {}
+			p["grid"] = []
+			notes.append(load("res://v2/sim/rescue.gd").capture(state, p, str(r.get("did", "")), str(r.get("op", "the op"))))
+			continue
 		var used: Dictionary = r.get("used", {})
 		_spend(state, p, "ammo", int(used.get("mags", 0)))
 		for nm in _spend(state, p, "med", int(used.get("meds", 0))):
@@ -408,15 +415,15 @@ static func _wounds(state: RefCounted, p: Dictionary, r: Dictionary) -> Array:
 
 ## Can they go on an op? (alive, not walked out, not injured)
 static func fit_for_duty(p: Dictionary) -> bool:
-	return p.get("alive", true) and not p.get("left", false) and int(p.get("injury_days", 0)) <= 0
+	return p.get("alive", true) and not p.get("left", false) and not p.get("captured", false) and int(p.get("injury_days", 0)) <= 0
 
 
 ## Overnight: one day of healing each.
 static func heal_night(state: RefCounted) -> Array:
 	var lines: Array = []
 	for p in state.people:
-		if not p.get("alive", true) or int(p.get("injury_days", 0)) <= 0:
-			continue
+		if not p.get("alive", true) or p.get("captured", false) or int(p.get("injury_days", 0)) <= 0:
+			continue          # (nobody heals in a cell, A5)
 		p["injury_days"] = int(p["injury_days"]) - 1
 		p["hp"] = minf(100.0, float(p.get("hp", 100.0)) + 20.0)
 		if int(p["injury_days"]) == 0:

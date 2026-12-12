@@ -32,6 +32,8 @@ What it runs, in order:
      orders work, a locked door gets shot open by the shotgun.
    - `bot_propaganda.gd`: A4 the square; PASS = squares on the front, a reel grows Nod and the district, murals stand then get
      painted over, a save keeps it; in the fight the poster, flag and mural get done, the camera catches a shot, the team gets out.
+   - `bot_rescue.gd`: A5 the cells; PASS = reprisals take named people into a police post, one of ours left behind is captured,
+     nights count down to the citadel, freeing brings them back, a save keeps it; in the fight both prisoners get out.
 
 **PASS means:** smoke 0 errors, every script compiles, every bot prints PASS. Exit code 0.
 
